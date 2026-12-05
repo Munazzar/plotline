@@ -99,6 +99,7 @@ public class Blocker extends Service {
     static boolean wanted(JSONObject o, long now) {
         JSONObject f = o.optJSONObject("focus");
         if (f != null && f.optLong("until") > now) return true;
+        if (guardLocked(o, now)) return true;
         JSONArray r = o.optJSONArray("rules");
         if (r != null) for (int i = 0; i < r.length(); i++) { JSONObject x = r.optJSONObject(i); if (x != null && x.optBoolean("on", true)) return true; }
         return false;
@@ -335,9 +336,33 @@ public class Blocker extends Service {
         return b;
     }
 
+    /* which of ReelGuard's apps p is, when its part is on and locked ("slock" = locked until, ms) and the service is off; else -1 */
+    static int guardOff(Context c, JSONObject o, long now, String p) {
+        if (o.optLong("slock") <= now) return -1;
+        JSONObject s = o.optJSONObject("sect");
+        if (s == null) return -1;
+        for (int i = 0; i < ReelGuard.PKG.length; i++)
+            if (ReelGuard.PKG[i].equals(p) && s.optBoolean(ReelGuard.KEY[i])) return ReelGuard.enabled(c) ? -1 : i;
+        return -1;
+    }
+    static boolean guardLocked(JSONObject o, long now) {
+        if (o.optLong("slock") <= now) return false;
+        JSONObject s = o.optJSONObject("sect");
+        if (s != null) for (String k : ReelGuard.KEY) if (s.optBoolean(k)) return true;
+        return false;
+    }
+
     /* the first rule that blocks app p right now, or null */
     Hit find(Context c, JSONObject o, String p, long now, Map<String, Long> u) {
         if (p == null || never(now).contains(p) || !opens(c, p)) return null;
+        /* 1.81.0: Shorts/Reels blocking is locked (a passcode, or a locked focus) but its Android switch is off: the whole
+           app stays blocked until the switch is back on. Before "never blocked", so that list can't get round it. */
+        int g = guardOff(c, o, now, p);
+        if (g >= 0) {
+            Hit h = new Hit(); h.id = "sect"; h.fr = "guard"; h.title = "";
+            h.why = ReelGuard.WHAT[g] + " blocking was switched off in Android settings, so the whole app is blocked until it’s back on.";
+            return h;
+        }
         if (set(o.optJSONArray("allow")).contains(p)) return null;
         JSONObject grants = obj(c, "grants");
         JSONObject f = o.optJSONObject("focus");
@@ -699,6 +724,9 @@ public class Blocker extends Service {
                 box.addView(in, lp(10));
                 more = button("Open for " + mn(hit.more), false); more.setEnabled(false); more.setAlpha(0.4f);
                 box.addView(more, lp(10));
+            } else if ("guard".equals(fr)) {
+                more = button("Turn it back on", false); box.addView(more, lp(12));
+                box.addView(hint = text("Switch on “Plotlines: block Shorts and Reels” in Accessibility. The rest of " + name + " opens again right after.", 14, 0xFF878B96, false), lp(16));
             } else if ("lock".equals(fr)) {
                 box.addView(hint = text("Focus is locked until " + clock(s, hit.until) + ". It can’t be skipped.", 14, 0xFF878B96, false), lp(16));
             } else {
@@ -723,6 +751,10 @@ public class Blocker extends Service {
             }
             if (v == more) {
                 String fr = hit.fr;
+                if ("guard".equals(fr)) {
+                    try { Intent i = Assist.accessIntent(s); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); s.startActivity(i); } catch (Exception e) { }
+                    s.hideNow(); return;
+                }
                 if ("once".equals(fr)) { s.grant(pkg, hit.id, hit.more, true); return; }
                 if ("type".equals(fr)) { if (matches()) { hideKb(); s.grant(pkg, hit.id, hit.more, false); } return; }
                 if ("wait".equals(fr)) {

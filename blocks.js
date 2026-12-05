@@ -16,7 +16,7 @@
 'use strict';
 const NA=!window.PLOT_DEMO&&window.PlotlineAssist||null;
 const ON=()=>!!(NA&&NA.blockSet);
-Object.assign(IC,{shield:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',hourglass:'<path d="M6.5 3h11M6.5 21h11"/><path d="M8 3v2.5a4 4 0 0 0 1.6 3.2L12 10.5l2.4-1.8A4 4 0 0 0 16 5.5V3M8 21v-2.5a4 4 0 0 1 1.6-3.2L12 13.5l2.4 1.8a4 4 0 0 1 1.6 3.2V21"/>'});
+Object.assign(IC,{alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',shield:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',hourglass:'<path d="M6.5 3h11M6.5 21h11"/><path d="M8 3v2.5a4 4 0 0 0 1.6 3.2L12 10.5l2.4-1.8A4 4 0 0 0 16 5.5V3M8 21v-2.5a4 4 0 0 1 1.6-3.2L12 13.5l2.4 1.8a4 4 0 0 1 1.6 3.2V21"/>'});
 
 /* ---------------- storage ---------------- */
 const cfg=()=>{const s=S.settings.blk||(S.settings.blk={});s.rules=Array.isArray(s.rules)?s.rules:[];s.allow=s.allow||[];s.distract=s.distract||[];s.fdef={min:25,mode:'apps',lock:false,fr:'hard',...(s.fdef||{})};s.sect={yt:false,ig:false,fb:false,...(s.sect||{})};return s};
@@ -51,7 +51,7 @@ let PUSHED='';
    or an older copy adds some. */
 const lockedNow=()=>{const f=LS('plotline.focus');return!!(f&&f.lock&&f.until>Date.now())};
 function push(force){if(!ON())return;const c=cfg(),f=LS('plotline.focus');
- const o={rules:c.rules.map(r=>({...r,apps:r.apps||[],days:r.days||[]})),focus:f&&f.until>Date.now()?f:null,allow:lockedNow()?c.allow.filter(p=>(f.allow||[]).includes(p)):c.allow,sect:c.sect};
+ const o={rules:c.rules.map(r=>({...r,apps:r.apps||[],days:r.days||[]})),focus:f&&f.until>Date.now()?f:null,allow:lockedNow()?c.allow.filter(p=>(f.allow||[]).includes(p)):c.allow,sect:c.sect,slock:sLockUntil()};
  const k=JSON.stringify(o);if(!force&&k===PUSHED)return;PUSHED=k;try{ST=JSON.parse(NA.blockSet(k))||{}}catch(e){}}
 const usedMin=pk=>+((ST.used||{})[pk])||0;
 const usedOf=list=>(list||[]).reduce((a,pk)=>a+usedMin(pk),0);
@@ -127,12 +127,88 @@ function rulesHTML(R){
   return`<div class="blk-r${r.on?'':' off'}${s.now?' now':''}"><button class="blk-rb" data-act="blkEdit" data-id="${r.id}">${ic2}<span class="blk-rt"><b>${esc(title(r))}${s.now?' <em>blocking now</em>':granted(r)?' <em class="g">extra time</em>':''}</b><small>${esc(s.sub)}</small>${s.p!=null&&ON()?`<i class="blk-pb"><i style="width:${Math.round(s.p*100)}%"></i></i>`:''}<small class="blk-fr">${esc(frTxt(r))}</small></span></button><label class="blk-tg" aria-label="${r.on?'Turn off':'Turn on'} ${esc(title(r))}"><input type="checkbox" data-blkon="${r.id}" ${r.on?'checked':''}><i></i></label></div>`}).join('')}</div>
  <p class="small muted" style="margin:12px 2px 8px">Add another</p>${add}</section>`}
 /* parts of apps (1.80.0): Shorts and Reels go, the rest of the app stays. Android side: ReelGuard.java, an accessibility
-   service that presses Back on those screens; it needs its switch in Android's Accessibility settings (ST.access). */
+   service that presses Back on those screens; it needs its switch in Android's Accessibility settings (ST.access).
+   1.81.0: a guided setup (Play's disclosure first, then the switch, with Android's "restricted setting" step only when
+   it's needed), and a lock: while a locked focus runs, or once a passcode is set (c.pin {h, salt, at}), the switches
+   can't be turned off without it. Then Blocker blocks the whole app if the Android switch is turned off (cfg slock),
+   and ReelGuard notes when that happened (log kind 'off'). Forgot the passcode: it can be removed 24 hours after asking. */
 const SECT=[['yt','com.google.android.youtube','YouTube Shorts','The rest of YouTube keeps working'],['ig','com.instagram.android','Instagram Reels','Feed, stories and messages keep working'],['fb','com.facebook.katana','Facebook Reels','The rest of Facebook keeps working']];
-function sectHTML(){const c=cfg(),any=SECT.some(([k])=>c.sect[k]),n=(ST.sectn&&ST.sectn.d===ymd())?ST.sectn:{};
- const need=any&&ON()&&ST.access===false?`<div class="blk-sn"><p><b>One more switch in Android</b><small>Turn on “Plotlines: block Shorts and Reels” in Accessibility. It looks only at YouTube, Instagram and Facebook, and nothing leaves your phone.</small></p><div class="actions left wrap"><button class="btn sm pri" data-act="blkPerm" data-k="access">Turn it on</button><button class="btn sm ghost" data-act="blkPerm" data-k="app">App info</button></div><small class="muted">If Android says it’s a restricted setting: tap App info, then ⋮ at the top, Allow restricted settings, and try again.</small></div>`:'';
- return`<section class="rv" id="blkSect"><div class="st-h"><h3>Block parts of apps</h3></div><div class="panel blk-list">${SECT.map(([k,pk,t,x])=>{const on=c.sect[k],m=+n[k]||0;
-  return`<div class="blk-r${on?'':' off'}"><div class="blk-rb blk-sr">${appOf(pk)?icoHTML(pk):`<span class="blk-ai blk-al">${esc(t[0])}</span>`}<span class="blk-rt"><b>${t}</b><small>${on&&m?`Blocked ${m} time${m===1?'':'s'} today · `:''}${x}</small></span></div><label class="blk-tg" aria-label="${on?'Stop blocking':'Block'} ${t}"><input type="checkbox" data-blksect="${k}" ${on?'checked':''}><i></i></label></div>`}).join('')}${need}</div></section>`}
+const PINWAIT=864e5;
+const sectAny=()=>{const c=cfg();return SECT.some(([k])=>c.sect[k])};
+const tm=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const when=t=>{const d=new Date(t);return ymd(d)===ymd()?tm(t):d.toLocaleDateString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})};
+/* how the switches are locked right now: {pin} or {focus: until} or null */
+function sLock(){const c=cfg();if(c.pin&&c.pin.h)return{pin:1};const f=LS('plotline.focus');return f&&f.lock&&f.until>Date.now()?{focus:f.until}:null}
+const sLockUntil=()=>{const l=sLock();return l?(l.pin?8.64e15:l.focus):0};
+const needSetup=()=>ON()&&sectAny()&&ST.access===false;
+function sectHTML(){const c=cfg(),n=(ST.sectn&&ST.sectn.d===ymd())?ST.sectn:{},L=sLock();
+ const offs=(ST.log||[]).filter(x=>x.k==='off'&&Date.now()-x.t<7*864e5);
+ const lockTxt=L?(L.pin?'Locked with a passcode':`Locked until ${tm(L.focus)} (focus)`):'';
+ const setup=needSetup()?`<button class="blk-sn" data-act="blkSetup"><span class="blk-fi">${ic('shield')}</span><span><b>Finish setting up</b><small>One switch in Android, about 30 seconds</small></span>${ic('next','ico-s')}</button>`:'';
+ const lock=!SECT.some(([k])=>c.sect[k])?'':c.pin&&c.pin.h?`<div class="blk-lock on"><span>${ic('lock','ico-s')}<b>Passcode on</b><small>Turning these off needs it.${c.pinReset?` ${Date.now()-c.pinReset>=PINWAIT?'You can remove it now.':`Can be removed without it after ${when(c.pinReset+PINWAIT)}.`}`:''}</small></span><button class="btn sm ghost" data-act="blkPin" data-k="menu">Manage</button></div>`
+  :`<div class="blk-lock"><span>${ic('lock','ico-s')}<b>Lock with a passcode</b><small>So turning these off takes a passcode. Give it to someone you trust.</small></span><button class="btn sm" data-act="blkPin" data-k="set">Set</button></div>`;
+ return`<section class="rv" id="blkSect"><div class="st-h"><h3>Block parts of apps</h3>${L&&L.focus?`<span class="small muted blk-lk">${ic('lock','ico-s')} ${esc(lockTxt)}</span>`:''}</div><div class="panel blk-list">${setup}${SECT.map(([k,pk,t,x])=>{const on=c.sect[k],m=+n[k]||0;
+  return`<div class="blk-r${on?'':' off'}"><div class="blk-rb blk-sr">${appOf(pk)?icoHTML(pk):`<span class="blk-ai blk-al">${esc(t[0])}</span>`}<span class="blk-rt"><b>${t}</b><small>${on&&m?`Blocked ${m} time${m===1?'':'s'} today · `:''}${x}</small></span></div><label class="blk-tg" aria-label="${on?'Stop blocking':'Block'} ${t}"><input type="checkbox" data-blksect="${k}" ${on?'checked':''}><i></i></label></div>`}).join('')}${lock}
+  ${offs.length?`<p class="small blk-offs">${ic('alert','ico-s')} Switched off in Android settings ${offs.slice(-3).map(x=>when(x.t)).join(', ')}</p>`:''}</div></section>`}
+
+/* ---- guided setup: what it does (Play's prominent disclosure, agreed once per phone), then Android's switch ---- */
+function setupHTML(){const tried=LS('plotline.sectTried'),agreed=LS('plotline.sectOk');
+ if(ST.access){const N=SECT.filter(([k])=>cfg().sect[k]).map(x=>x[2]),nm=N.length>1?N.slice(0,-1).join(', ')+' and '+N[N.length-1]:N[0]||'Shorts and Reels';
+  return`<div class="blk-setup"><div class="blk-ok">${ic('check')}</div><h2>All set</h2><p class="muted">${esc(nm)} ${N.length>1?'are':'is'} blocked now. The rest of ${N.length>1?'each app':'the app'} keeps working.</p>${cfg().pin||sLock()?'':`<p class="small muted">Want it to stick? A passcode makes turning it off take more than a tap.</p>`}<div class="actions">${cfg().pin||sLock()?'':`<button class="btn ghost" data-act="blkPin" data-k="set">Lock with a passcode</button>`}<button class="btn pri" data-act="close">Done</button></div></div>`}
+ if(!agreed)return`<div class="blk-setup"><div class="data">Block Shorts and Reels</div><h2 style="margin-top:6px">How it works</h2>
+  <p class="muted">To notice Shorts and Reels, Plotlines uses Android’s Accessibility service. This is all it does with it:</p>
+  <ul class="blk-dis"><li>${ic('eye','ico-s')}<span>It looks only at <b>YouTube, Instagram and Facebook</b>, never at other apps.</span></li><li>${ic('shield','ico-s')}<span>It checks only whether the <b>Shorts or Reels player</b> is on screen, and if it is, presses Back for you.</span></li><li>${ic('lock','ico-s')}<span>It doesn’t read or keep your messages, posts or anything you type. It keeps only how many times it blocked today, and <b>nothing leaves your phone</b>.</span></li><li>${ic('tune','ico-s')}<span>You can turn it off in Android’s settings, unless you lock it with a passcode or a focus session.</span></li></ul>
+  <div class="actions"><button class="btn ghost" data-act="close">Not now</button><button class="btn pri" data-act="blkSetupGo" data-k="agree">Agree and continue</button></div></div>`;
+ return`<div class="blk-setup"><div class="data">Block Shorts and Reels</div><h2 style="margin-top:6px">Turn on one switch</h2>
+  <ol class="blk-steps2"><li><b>Open Accessibility</b><small>Then switch on <b>Plotlines: block Shorts and Reels</b> and tap Allow. On some phones it’s under Installed apps or Downloaded apps.</small><button class="btn pri" data-act="blkSetupGo" data-k="access">Open Accessibility</button></li>
+  ${tried?`<li class="blk-rs"><b>Android said “Restricted setting”?</b><small>That’s normal for apps from outside the Play Store. Tap <b>App info</b>, then <b>⋮</b> at the top right, <b>Allow restricted settings</b>, and confirm. Then open Accessibility again.</small><button class="btn" data-act="blkSetupGo" data-k="app">App info</button></li>`:''}</ol>
+  <p class="small muted">Come back here when it’s on. Plotlines notices by itself.</p></div>`}
+function setupOpen(){state(true);openSheet(setupHTML())}
+function setupPaint(){const el=$('#sheet .blk-setup');if(!el)return;state(true);const was=el.querySelector('.blk-ok');el.outerHTML=setupHTML();if(!was&&ST.access)render(false)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(setupPaint,300)});
+
+/* ---- passcode ---- */
+const pinHash=(p,salt)=>hash('blkpin:'+salt+':'+p);
+let PIN=null;
+function pinHTML(){const p=PIN,c=cfg();
+ const field=`<input class="blk-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••" aria-label="Passcode" data-blkpin="1">`;
+ if(p.k==='menu'){const can=c.pinReset&&Date.now()-c.pinReset>=PINWAIT;
+  return`<div class="blk-pinb"><div class="data">Blocks</div><h2 style="margin-top:6px">Passcode</h2><p class="muted">Turning off Shorts or Reels blocking needs it. If the Android switch is turned off, YouTube, Instagram or Facebook stay blocked until it’s back on.</p>
+  <div class="actions left wrap"><button class="btn" data-act="blkPin" data-k="change">Change</button><button class="btn" data-act="blkPin" data-k="remove">Remove</button></div>
+  <p class="small muted" style="margin-top:14px">${can?`It’s been a day since you asked. <button class="link" data-act="blkPinForgotDone">Remove it now</button>`:c.pinReset?`Forgot it? It can be removed without it after ${when(c.pinReset+PINWAIT)}.`:`Forgot it? <button class="link" data-act="blkPinForgot">Ask to remove it</button>. It can be removed after a day.`}</p>
+  <div class="actions"><button class="btn pri" data-act="close">Done</button></div></div>`}
+ const T={set:['Set a passcode','4 to 8 digits. Ask someone you trust to type one you don’t know, if you like.'],confirm:['Type it again',''],check:['Passcode',p.why||'Type the passcode to continue.'],change:['Current passcode','Then you’ll set a new one.'],remove:['Remove the passcode','Type it to remove it.']}[p.k];
+ const perms=(p.k==='set'||p.k==='confirm')&&ON()&&!(ST.usage&&ST.overlay)?`<p class="small blk-pp">${ic('alert','ico-s')} So the Android switch can’t simply be turned off, also allow <button class="link" data-act="blkPerm" data-k="${ST.usage?'overlay':'usage'}">${ST.usage?'Display over other apps':'Usage access'}</button>${ST.usage||ST.overlay?'':' and Display over other apps'}.</p>`:'';
+ return`<div class="blk-pinb"><div class="data">Blocks</div><h2 style="margin-top:6px">${T[0]}</h2>${T[1]?`<p class="muted">${T[1]}</p>`:''}${field}<p class="small blk-perr" aria-live="polite">${p.err||''}</p>${perms}
+ <div class="actions"><button class="btn ghost" data-act="blkPinNo">Cancel</button><button class="btn pri" data-act="blkPinOk">${p.k==='set'?'Next':p.k==='confirm'?'Lock':'Continue'}</button></div></div>`}
+function pinOpen(k,o={}){PIN={k,...o};openSheet(pinHTML());setTimeout(()=>{const i=$('#sheet .blk-pin');if(i)i.focus()},120)}
+function pinPaint(err){if(!PIN)return;PIN.err=err||'';const b=$('#sheet .blk-pinb');if(b){b.outerHTML=pinHTML();const i=$('#sheet .blk-pin');if(i)i.focus()}}
+async function pinOk(v){const c=cfg(),p=PIN;if(!p)return;v=String(v||'').replace(/\D/g,'');
+ if(p.k==='set'){if(v.length<4)return pinPaint('Use at least 4 digits');PIN={k:'confirm',first:v,then:p.then};return pinPaint()}
+ if(p.k==='confirm'){if(v!==p.first){PIN={k:'set',then:p.then};return pinPaint('They didn’t match. Try again')}const salt=uid();c.pin={h:await pinHash(v,salt),salt,at:Date.now()};c.pinReset=0;PIN=null;saveAll();closeSheet();if(p.then)p.then();return toast('Locked. Turning these off now takes the passcode')}
+ const good=c.pin&&await pinHash(v,c.pin.salt)===c.pin.h;
+ if(!good){p.miss=(p.miss||0)+1;return pinPaint(p.miss>=5?'Not right. Forgot it? Close this and use Manage › Forgot it':'Not right. Try again')}
+ PIN=null;if(p.k==='check'){closeSheet();p.then&&p.then();return}
+ if(p.k==='change'){return pinOpen('set')}
+ if(p.k==='remove'){c.pin=null;c.pinReset=0;saveAll();closeSheet();toast('Passcode removed')}}
+
+Object.assign(ACT,{
+ blkSetup:()=>setupOpen(),
+ blkSetupGo:d=>{if(d.k==='agree'){LS('plotline.sectOk',Date.now());return setupPaint()}if(d.k==='access')LS('plotline.sectTried',1);try{NA.blockOpen(d.k)}catch(e){}},
+ blkPin:d=>{if(d.k==='menu'){PIN={k:'menu'};openSheet(pinHTML())}else pinOpen(d.k)},
+ blkPinOk:()=>{const i=$('#sheet .blk-pin');pinOk(i&&i.value)},
+ blkPinNo:()=>{PIN=null;closeSheet()},
+ blkPinForgot:()=>{const c=cfg();c.pinReset=Date.now();saveAll();PIN={k:'menu'};$('#sheet .blk-pinb').outerHTML=pinHTML();toast(`The passcode can be removed after ${when(c.pinReset+PINWAIT)}`)},
+ blkPinForgotDone:()=>{const c=cfg();if(!c.pinReset||Date.now()-c.pinReset<PINWAIT)return;c.pin=null;c.pinReset=0;saveAll();closeSheet();toast('Passcode removed')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.blkpin){e.preventDefault();pinOk(e.target.value)}});
+/* a switch: on is always fine (and starts the setup when Android's switch isn't on yet); off may need the lock opened */
+function sectSet(k,on,el){const c=cfg(),s=SECT.find(x=>x[0]===k),L=sLock();
+ const apply=()=>{c.sect[k]=on;saveAll();if(on&&needSetup())return setupOpen();toast(on?`${s[2]} blocked`:`${s[2]} allowed again`)};
+ if(on||!L)return apply();
+ if(el)el.checked=true;
+ if(L.focus)return toast(`Locked until ${tm(L.focus)}, when focus ends`);
+ pinOpen('check',{why:`Type the passcode to stop blocking ${s[2]}.`,then:apply})}
 /* apps that always open, whatever blocks are on: right on the page, add and remove here */
 function allowHTML(){const c=cfg();
  return`<section class="rv" id="blkAllow"><div class="st-h"><h3>Never blocked</h3><button class="link" data-act="blkPick" data-for="allow">${c.allow.length?'Change':'Add apps'}</button></div><div class="panel blk-allow">${c.allow.length?`<div class="blk-chips">${c.allow.map(pk=>`<span class="blk-chip">${icoHTML(pk,'sm')}<b>${esc(lab(pk))}</b><button class="blk-x" data-act="blkAllowDel" data-k="${esc(pk)}" aria-label="Let blocks cover ${esc(lab(pk))} again">${ic('plus','x45')}</button></span>`).join('')}<button class="blk-chip add" data-act="blkPick" data-for="allow">${ic('plus')}<b>Add</b></button></div>`:`<button class="blk-empty" data-act="blkPick" data-for="allow"><span class="blk-fi">${ic('plus')}</span><span><b>Add apps that should always open</b><small>Maps, banking, your authenticator, work chat</small></span></button>`}<p class="small muted blk-an">Calls, Settings, the home screen and Plotlines are always open too.</p></div></section>`}
@@ -220,7 +296,7 @@ function setSheet(){const c=cfg();openSheet(`<div class="data">Blocks</div><h2 s
  <div class="actions"><button class="btn pri" data-act="close">Done</button></div>`)}
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset)return;
  if(t.dataset.blkon){const r=cfg().rules.find(x=>x.id===t.dataset.blkon);if(!r)return;r.on=t.checked;r.u=Date.now();saveAll();toast(`${esc(title(r))} ${r.on?'on':'off'}`);return}
- if(t.dataset.blksect){const c=cfg(),k=t.dataset.blksect,s=SECT.find(x=>x[0]===k);c.sect[k]=t.checked;saveAll();toast(t.checked?(ON()&&ST.access===false?`${s[2]}: turn on the Android switch below to finish`:`${s[2]} blocked`):`${s[2]} allowed again`);return}
+ if(t.dataset.blksect){sectSet(t.dataset.blksect,t.checked,t);return}
  if(t.dataset.blkf){const f=cfg().fdef;if(t.dataset.blkf==='lock')f.lock=t.checked;else{const v=Math.max(1,Math.min(720,Math.round(+t.value||25)));f.min=v}save();render(false);return}
  if(t.dataset.blke&&ED){const k=t.dataset.blke;if(k==='min'){const v=Math.max(1,Math.min(1440,Math.round(+t.value||0)));ED.r.min=v}else ED.r[k]=t.value;if(k!=='name')edPaint();else{const b=$('#blkEdit .btn.pri');if(b)b.disabled=!edOk()}}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.blke==='name'&&ED)ED.r.name=t.value});
@@ -252,7 +328,7 @@ function voice(raw){const t=nrm(raw).replace(/^(please|can you|could you|hey \w+
   if(!f&&!on.length)return{say:'Nothing is blocked. You can say “block Instagram for an hour” or “limit YouTube to 30 minutes a day”.',chips:OPEN};
   const now=on.filter(r=>status(r).now);return{say:[f?`Focus is on until ${new Date(f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.`:'',on.length?`${on.length} block${on.length===1?' is':'s are'} on${now.length?`, and ${now.map(title).join(', ')} ${now.length===1?'is':'are'} blocking now`:''}.`:''].filter(Boolean).join(' '),chips:OPEN}}
  if((m=/^(block|stop|hide|turn off|no more|unblock|allow|let me (?:see|watch)|turn on)\b.*\b(shorts|reels?)\b/.exec(t))){const off=/^(unblock|allow|let me|turn on)/.test(m[1])||/\b(stop|quit|no longer) blocking|don ?t block/.test(t),c=cfg();
-  const K=/youtube|yt/.test(t)?['yt']:/insta|ig\b/.test(t)?['ig']:/facebook|fb\b/.test(t)?['fb']:m[2]==='shorts'?['yt']:['ig','fb'];K.forEach(k=>c.sect[k]=!off);saveAll();
+  const K=/youtube|yt/.test(t)?['yt']:/insta|ig\b/.test(t)?['ig']:/facebook|fb\b/.test(t)?['fb']:m[2]==='shorts'?['yt']:['ig','fb'];const L=sLock();if(off&&L)return{say:L.focus?`Shorts and Reels blocking is locked until ${tm(L.focus)}, when focus ends.`:'Shorts and Reels blocking is locked with a passcode. Turn it off on the Blocks page.',chips:OPEN};K.forEach(k=>c.sect[k]=!off);saveAll();
   const names=K.map(k=>SECT.find(x=>x[0]===k)[2]);const nm=names.length>1?names.join(' and '):names[0];
   return{say:off?`${nm} ${K.length>1?'are':'is'} allowed again.`:`${nm} ${K.length>1?'are':'is'} blocked. The rest of the app${K.length>1?'s':''} still work${K.length>1?'':'s'}.${ON()&&ST.access===false?' Turn on the Android switch on the Blocks page to finish.':''}`,chips:OPEN}}
  if(/^(stop|end|cancel|finish) (the )?focus/.test(t)){const f=focusNow();if(!f)return{say:'There’s no focus session running.'};if(f.lock)return{say:`Focus is locked until ${new Date(f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.`};endFocus(true);if(cur.p==='blocks')render(false);return{say:'Focus stopped. Your apps are open again.'}}
@@ -344,8 +420,14 @@ const css=document.createElement('style');css.textContent=`
 .blk-x{width:26px;height:26px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;flex:none}.blk-x .ico{width:15px;height:15px}
 .blk-empty{display:flex;align-items:center;gap:12px;width:100%;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.blk-empty>span:last-child{display:flex;flex-direction:column;gap:2px}.blk-empty small{color:var(--muted);font-size:12.5px}
 .blk-an{margin:10px 0 0}
-#blkSect{margin-top:18px}.blk-sr{cursor:default}
-.blk-sn{margin:4px 6px 8px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,transparent);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))}.blk-sn p{margin:0 0 10px;display:flex;flex-direction:column;gap:3px}.blk-sn p small{color:var(--muted);font-size:12.5px}.blk-sn>small{display:block;margin-top:8px;font-size:12px;line-height:1.4}
+#blkSect{margin-top:18px}#blkSect .st-h{gap:10px}.blk-sr{cursor:default}
+.blk-sn{display:flex;align-items:center;gap:12px;width:calc(100% - 12px);margin:6px 6px 4px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 9%,transparent);color:inherit;font:inherit;text-align:left;cursor:pointer}.blk-sn>span:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.blk-sn small{color:var(--muted);font-size:12.5px}.blk-sn .blk-fi{width:36px;height:36px;border-radius:12px}
+.blk-lock{display:flex;align-items:center;gap:12px;margin:4px 6px 6px;padding:12px 8px 8px 10px;border-top:1px solid var(--line)}.blk-lock>span{display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;flex:1;min-width:0;align-items:center}.blk-lock>span .ico{color:var(--muted)}.blk-lock.on>span .ico{color:var(--accent)}.blk-lock small{grid-column:2;color:var(--muted);font-size:12.5px;line-height:1.35}.blk-lock b{font-size:14.5px}
+.blk-offs{display:flex;align-items:center;gap:6px;margin:0 10px 10px;color:var(--muted)}.blk-offs .ico{color:#E5A04B;flex:none}
+.blk-setup h2{margin-bottom:8px}.blk-dis{list-style:none;padding:0;margin:14px 0 18px;display:flex;flex-direction:column;gap:12px}.blk-dis li{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.45}.blk-dis li .ico{flex:none;width:18px;height:18px;margin-top:2px;color:var(--accent)}
+.blk-steps2{list-style:none;counter-reset:s;padding:0;margin:14px 0;display:flex;flex-direction:column;gap:12px}.blk-steps2 li{counter-increment:s;display:flex;flex-direction:column;gap:6px;padding:14px 14px 14px 52px;position:relative;border:1px solid var(--line);border-radius:16px}.blk-steps2 li::before{content:counter(s);position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--f-body);background:var(--accent);color:var(--on-accent,#111)}.blk-steps2 li.blk-rs::before{content:'?';background:var(--surface-2,var(--line));color:var(--text)}.blk-steps2 small{color:var(--muted);font-size:13px;line-height:1.45}.blk-steps2 .btn{align-self:flex-start;margin-top:6px}
+.blk-ok{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);margin:6px 0 12px}.blk-ok .ico{width:28px;height:28px}
+.blk-pin{width:100%;max-width:260px;font:700 28px/1 var(--f-body);letter-spacing:.4em;text-align:center;padding:14px 12px;margin:10px 0 4px}.blk-perr{min-height:18px;margin:4px 0 0;color:#E5735B}.blk-pp{display:flex;gap:6px;align-items:flex-start;color:var(--muted)}.blk-pp .ico{flex:none;margin-top:2px;color:#E5A04B}
 .hblk{margin-bottom:18px}.blk-home{padding:14px}.blk-hc{display:flex;align-items:center;gap:12px}.blk-hc>div{display:flex;flex-direction:column;gap:2px;min-width:0}.blk-hc b{font-size:15.5px}.blk-hc small{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .blk-hb{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .blk-in{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;color:inherit;text-decoration:none}.blk-in>span:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.blk-in small{color:var(--muted);font-size:12.5px}`;
