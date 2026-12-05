@@ -312,7 +312,7 @@ function homeAgHTML(){const A=ag(),I=A.inbox;if(!I.length)return'';const n=I.fil
  return`<section class="rv hagent ag-inbox${min?' min':''}"><div class="st-h"><h3>Agent reports${n?` <span class="ag-n">${n} new</span>`:''}</h3><span class="ag-hb"><a class="link" href="#/agent">All</a><button class="ibtn sm" data-act="agHMin" aria-label="${min?'Show the reports':'Hide the reports'}" title="${min?'Show':'Hide'}" aria-expanded="${!min}">${ic(min?'down':'up')}</button></span></div>
  ${min?`<button class="panel ag-mini" data-act="agHMin"><span class="ag-hi">${ic('agent')}</span><span><b>${n?`${n} new · `:''}${esc(I[0].title)}</b><small>${esc(tr(firstLine(I[0].summary),90))}</small></span></button>`:I.slice(0,3).map(itemHTML).join('')}</section>`}
 if(typeof homeTop==='function'){const _ht=homeTop;homeTop=function(){let a='';try{a=homeAgHTML()}catch(e){}return _ht()+a}}
-if(typeof HOME_ORDER!=='undefined'&&!HOME_ORDER.includes('agent')){HOME_ORDER.splice(HOME_ORDER.indexOf('sched')+1,0,'agent');HOME_NAME.agent=['Agent reports','The latest results from your agent tasks'];const _hk=homeKey;homeKey=function(n){return n.classList&&n.classList.contains('hagent')?'agent':_hk(n)}}
+if(window.HOMEX&&!HOMEX.ORDER.includes('agent')){HOMEX.ORDER.splice(HOMEX.ORDER.indexOf('sched')+1,0,'agent');HOMEX.NAME.agent=['Agent reports','The latest results from your agent tasks'];HOMEX.wrapKey((n,k)=>n.classList&&n.classList.contains('hagent')?'agent':k(n))}
 
 /* ---------------- ready-made tasks ---------------- */
 const TPL=[

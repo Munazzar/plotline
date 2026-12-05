@@ -114,7 +114,7 @@ sh.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeEle
 /* ---------------- every page's header: its buttons go in the menu ----------------
    Each button stays the same element (its act, its icon, whatever updates it later), only moved. Runs directly
    inside vPut (before VMO.takeRecords so vMorph doesn't mark .ph-r dirty), plus a lightweight observer for late arrivals. */
-function rollHeads(){document.querySelectorAll('#view .ph>.ph-r,#view .crumb>.ph-r').forEach(r=>{let m=r.querySelector(':scope>.wm');const had=!!m,L=[...r.children].filter(c=>c!==m);if(!L.length||(!m&&L.length<2))return;
+function rollHeads(){document.querySelectorAll('#view .ph>.ph-r,#view .crumb>.ph-r').forEach(r=>{let m=r.querySelector(':scope>.wm');const had=!!m,L=[...r.children].filter(c=>c!==m&&!c.classList.contains('wm-keep'));if(!L.length||(!m&&L.length<2))return;
  if(!m){r.insertAdjacentHTML('beforeend',burger());m=r.lastElementChild;r.classList.add('wm-host')}
  const P=m.querySelector('.wm-p');L.forEach(c=>{c.classList.add('wm-h');c.dataset.wl=c.getAttribute('aria-label')||c.title||c.textContent.trim();c.dataset.wmC=1;const x=el('wm-x');x.append(c);if(had)P.prepend(x);else P.append(x)})})}
 window.rollHeads=rollHeads;
