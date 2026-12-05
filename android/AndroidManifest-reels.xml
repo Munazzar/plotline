@@ -1,0 +1,8 @@
+<!-- 1.80.0: ReelGuard (Shorts and Reels) entry, added after the Blocker service with apktool (see HANDOVER 1.80.0).
+     Strings in res/values: reel_guard_label "Plotlines: block Shorts and Reels", reel_guard_desc (the text Android shows). -->
+<service android:exported="true" android:label="@string/reel_guard_label" android:name="com.munazzar.plotline.ReelGuard" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+    <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService"/>
+    </intent-filter>
+    <meta-data android:name="android.accessibilityservice" android:resource="@xml/reel_guard"/>
+</service>

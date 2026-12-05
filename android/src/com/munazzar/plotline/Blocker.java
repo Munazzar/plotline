@@ -92,6 +92,7 @@ public class Blocker extends Service {
         ensure(c);
         Blocker b = me;
         if (b != null) b.poke();
+        ReelGuard.reload();
     }
 
     /* anything that needs watching right now? */
@@ -477,6 +478,7 @@ public class Blocker extends Service {
         try {
             long now = System.currentTimeMillis();
             o.put("usage", UsageHours.allowed(c)); o.put("overlay", overlayOk(c)); o.put("running", me != null); o.put("now", now);
+            o.put("access", ReelGuard.enabled(c)); o.put("guard", ReelGuard.running()); o.put("sectn", obj(c, "sectn"));
             JSONObject u = new JSONObject();
             if (UsageHours.allowed(c)) {
                 Blocker b = me;
