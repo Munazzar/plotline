@@ -86,7 +86,7 @@ done
 log "=== Home agent reports"
 js '(()=>{const A=S.settings.agent=Object.assign({},S.settings.agent||{});A.inbox=(A.inbox||[]).filter(i=>i.task!=="smoke");const id=()=>Math.random().toString(36).slice(2,12);
   A.inbox.unshift({id:id(),t:Date.now()-600e3,task:"smoke",title:"Plan my day",from:"",summary:"A light day. Finish the bookshelf, call mum, and prep tomorrow’s bag.",data:"",sugs:[{id:id(),type:"today",text:"Prep tomorrow’s bag",target:"",date:"",time:"",st:""}],tags:[],errs:[],seen:false});
-  A.hmin=false;save();location.hash="#/journal";setTimeout(()=>location.hash="#/today",300);return 1})()' >/dev/null; sleep 2.5
+  A.hmin=false;const H=S.settings.homeSecs=HOMEX.cfg();H.off=H.off.filter(k=>k!=="agent");save();location.hash="#/journal";setTimeout(()=>location.hash="#/today",300);return 1})()' >/dev/null; sleep 2.5
 eq '!!document.querySelector(".hagent")' true "Agent reports card on Home"
 tapel '.hagent [data-act=agYes]'; sleep 1.2
 eq 'S.days.some(d=>/bag/i.test(d.title)&&d.date===ymd())' true "Do it adds the suggestion to today"
