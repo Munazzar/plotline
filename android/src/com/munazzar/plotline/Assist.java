@@ -306,7 +306,7 @@ public class Assist {
             Intent i = "overlay".equals(what)
                 ? new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.getPackageName()))
                 : "app".equals(what) ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.getPackageName()))
-                : "access".equals(what) ? accessIntent()
+                : "access".equals(what) ? accessIntent(c)
                 : new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);
@@ -316,7 +316,7 @@ public class Assist {
     }
 
     /* ReelGuard's own page in Accessibility settings where Android has one, else the Accessibility list (1.80.0) */
-    Intent accessIntent() {
+    static Intent accessIntent(Context c) {
         Intent i = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS");
         i.putExtra(Intent.EXTRA_COMPONENT_NAME, new android.content.ComponentName(c, ReelGuard.class).flattenToString());
         if (i.resolveActivity(c.getPackageManager()) == null) i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);

@@ -68,7 +68,12 @@ public class ReelGuard extends AccessibilityService implements Runnable {
     static class Reload implements Runnable { final ReelGuard g; Reload(ReelGuard g) { this.g = g; } public void run() { g.load(); } }
 
     @Override protected void onServiceConnected() { me = this; load(); }
-    @Override public boolean onUnbind(android.content.Intent i) { if (me == this) me = null; h.removeCallbacksAndMessages(null); return super.onUnbind(i); }
+    /* switched off in Android settings: while it's locked, note when (the Blocks page shows it) and let Blocker take over */
+    @Override public boolean onUnbind(android.content.Intent i) {
+        if (me == this) me = null; h.removeCallbacksAndMessages(null);
+        try { if (Blocker.guardLocked(Blocker.cfg(this), System.currentTimeMillis())) { Blocker.log(this, "", "sect", "off", 0); Blocker.ensure(this); } } catch (Exception e) { }
+        return super.onUnbind(i);
+    }
     @Override public void onDestroy() { if (me == this) me = null; h.removeCallbacksAndMessages(null); super.onDestroy(); }
     @Override public void onInterrupt() { }
 

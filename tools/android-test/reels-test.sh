@@ -29,13 +29,21 @@ launch >/dev/null 2>&1
 js 'location.hash="#/blocks";1' >/dev/null; sleep 1.5
 [ "$(js 'JSON.parse(PlotlineAssist.blockState()).access')" = false ] && ok "page knows the Android switch is off" || bug "access should be false before the switch"
 sect yt true; js 'render(false);1' >/dev/null; sleep 1
-[ "$(js '!!document.querySelector("#blkSect .blk-sn [data-k=access]")')" = true ] && ok "Blocks asks for the Accessibility switch" || bug "no Turn it on button while the switch is off"
-js 'document.querySelector("#blkSect").scrollIntoView({block:"center"});1' >/dev/null; sleep 0.5; shot reels-need >/dev/null
-tapel '#blkSect [data-act=blkPerm][data-k=access]'; sleep 2.5
+[ "$(js '!!document.querySelector("#blkSect [data-act=blkSetup]")')" = true ] && ok "Blocks offers Finish setting up" || bug "no Finish setting up while the switch is off"
+js 'localStorage.removeItem("plotline.sectOk");localStorage.removeItem("plotline.sectTried");document.querySelector("#blkSect").scrollIntoView({block:"center"});1' >/dev/null; sleep 0.5; shot reels-need >/dev/null
+tapel '#blkSect [data-act=blkSetup]'; sleep 1.2
+[ "$(js 'document.querySelector("#sheet.on h2").innerText')" = '"How it works"' ] && ok "setup starts with what it does (Play disclosure)" || bug "setup didn't start with the disclosure"
+shot reels-disclosure >/dev/null
+tapel '#sheet [data-k=agree]'; sleep 1; shot reels-steps >/dev/null
+[ "$(js '!!document.querySelector("#sheet .blk-rs")')" = false ] && ok "no restricted-setting step before the first try" || bug "restricted step shown too early"
+tapel '#sheet [data-act=blkSetupGo][data-k=access]'; sleep 2.5
 adb shell dumpsys window | grep -a -m1 mCurrentFocus | grep -qi 'settings' && ok "Turn it on opens Android's Accessibility settings" || bug "Turn it on did not open Settings: $(adb shell dumpsys window | grep -a -m1 mCurrentFocus)"
 shot reels-settings >/dev/null
 adb shell settings put secure enabled_accessibility_services com.munazzar.plotline/com.munazzar.plotline.ReelGuard
 adb shell settings put secure accessibility_enabled 1; sleep 3
+adb shell input keyevent BACK; sleep 2
+[ "$(js 'document.querySelector("#sheet.on h2")&&document.querySelector("#sheet.on h2").innerText')" = '"All set"' ] && ok "back in Plotlines the setup says All set by itself" || bug "setup didn't notice the switch: $(js 'document.querySelector("#sheet.on h2")&&document.querySelector("#sheet.on h2").innerText')"
+shot reels-allset >/dev/null; js 'closeSheet();1' >/dev/null
 launch >/dev/null 2>&1; js 'BLOCKS.push(true);render(false);1' >/dev/null; sleep 1
 [ "$(js 'JSON.parse(PlotlineAssist.blockState()).guard')" = true ] && ok "service running" || bug "ReelGuard not running after the switch"
 [ "$(js '!document.querySelector("#blkSect .blk-sn")')" = true ] && ok "the switch note goes away" || bug "switch note still shown"
@@ -69,6 +77,23 @@ done
 js 'location.hash="#/blocks";render(false);1' >/dev/null; sleep 1.5; js 'document.querySelector("#blkSect").scrollIntoView({block:"center"});1' >/dev/null; sleep 0.5
 log "page says: $(js '[...document.querySelectorAll("#blkSect .blk-r small")].map(e=>e.innerText).join(" | ")')"
 shot reels-page >/dev/null
+# 1.81.0 lock: with a passcode set, turning the Android switch off blocks the whole app until it's back on
+set -- ${RL[0]}; LK=$1; LP=$2
+adb shell appops set com.munazzar.plotline GET_USAGE_STATS allow; adb shell appops set com.munazzar.plotline SYSTEM_ALERT_WINDOW allow
+js "(()=>{const c=BLOCKS.cfg();c.sect.$LK=true;c.pin={h:'x',salt:'y',at:Date.now()};save();BLOCKS.push(true);return 1})()" >/dev/null; sleep 1
+[ "$(js 'BLOCKS.cfg().sect.'$LK'')" = true ] && ok "locked with a passcode"
+adb shell settings put secure enabled_accessibility_services '""'; sleep 3
+adb shell am start -n $LP/fake.Feed >/dev/null
+shield() { adb shell dumpsys window | grep -a -m1 mCurrentFocus | grep -q 'u0 com.munazzar.plotline}'; }
+for i in 1 2 3 4 5 6 7 8 9 10; do shield && break; sleep 1; done
+shield && ok "switch off while locked: the whole app is blocked" || bug "switch off while locked: no block screen over $LP"
+shot reels-guard-shield >/dev/null
+adb shell settings put secure enabled_accessibility_services com.munazzar.plotline/com.munazzar.plotline.ReelGuard
+for i in 1 2 3 4 5 6 7 8 9 10; do shield || break; sleep 1; done
+shield && bug "switch back on: block screen still there" || ok "switch back on: the app opens again"
+launch >/dev/null 2>&1
+[ "$(js '(JSON.parse(PlotlineAssist.blockState()).log||[]).some(x=>x.k==="off")')" = true ] && ok "the switch-off is on record" || bug "no record of the switch being turned off"
+js "(()=>{const c=BLOCKS.cfg();c.pin=null;save();BLOCKS.push(true);return 1})()" >/dev/null
 # all off again: the service asks for no events and the player stays (on a stand-in)
 for k in yt ig fb; do sect $k false; done
 set -- ${RL[0]}; adb shell am start -n $2/fake.Feed >/dev/null; sleep 1.5; adb shell am start -n $2/fake.Player >/dev/null; sleep 2.5
