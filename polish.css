@@ -357,3 +357,8 @@ ul.sc-l.nt-l.panel{padding:6px 18px!important;margin:0;list-style:none}
 .hrow,.ag,.cd,.hw-r,.ckl-r,.thr-c,.ls-i{contain:layout style}
 .agenda>.ag,.hheat,.csum{content-visibility:auto;contain-intrinsic-size:auto 140px}
 
+/* Home's Today: hold a row to drag it into your own order (1.83.0, sched.js) */
+.hto .ud-l>.hto-r[data-key]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hto-dragging>.hto-r:not(.hto-drag){transition:transform .18s ease}
+.hto-r.hto-lift,.hto-r.hto-drag{position:relative;z-index:5;border-top-color:transparent;border-radius:14px;background:var(--surface-2);box-shadow:0 0 0 10px var(--surface-2),0 0 0 11.5px color-mix(in srgb,var(--accent) 70%,transparent),0 18px 36px rgba(0,0,0,.3);cursor:grabbing;transition:box-shadow .18s}
+.hto-r.hto-drag+.hto-r{border-top-color:transparent}
