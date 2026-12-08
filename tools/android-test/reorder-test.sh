@@ -15,7 +15,7 @@ LAST=$(echo "$O0" | cut -d, -f3)
 read X1 Y1 <<<"$(rc 2 0.5)"; read X0 Y0 <<<"$(rc 0 0.1)"
 
 # a quick swipe on a row scrolls the page and doesn't reorder
-adb shell input swipe "$X1" "$Y1" "$X1" "$((Y1-300))" 120; sleep 1
+adb shell input swipe "$X1" "$Y1" "$X1" "$((Y1-300))" 120; sleep 3  # let the fling stop: scrolling cancels a hold
 [ "$(order)" = "$O0" ] && ok "a quick swipe doesn't reorder" || bad "a quick swipe reordered the list"
 js "document.querySelector('#view .hto').scrollIntoView({block:'start'});scrollBy(0,-20)" >/dev/null; sleep 1
 read X1 Y1 <<<"$(rc 2 0.5)"; read X0 Y0 <<<"$(rc 0 0.1)"
@@ -28,6 +28,6 @@ sleep 0.3; adb shell input motionevent UP "$X1" "$((Y0-40))"; sleep 1
 [ "$LIFT" = true ] && ok "holding lifts the row" || bad "holding didn't lift the row"
 O1=$(order); [ "$(echo "$O1" | cut -d, -f1)" = "$LAST" ] && ok "dragged the third row to the top" || bad "order after drag: $O1 (wanted $LAST first)"
 [ "$(js "!!document.querySelector('#sheet.on')")" = false ] && ok "letting go doesn't open the row" || { bad "letting go opened a sheet"; js "closeSheet()" >/dev/null; }
-js "location.reload()" >/dev/null; sleep 4; js "location.hash='#/today'" >/dev/null; sleep 2
+js "location.reload()" >/dev/null; sleep 2; for i in $(seq 30); do [ "$(js "document.readyState")" = '"complete"' ] && break; sleep 1; done; sleep 1
 [ "$(order)" = "$O1" ] && ok "the order stays after a reload" || bad "order after reload: $(order) (wanted $O1)"
 exit $F
