@@ -233,7 +233,7 @@ function todayItems(){const td=ymd(),now=Date.now();
 /* v 'day': the day page's Plan for today (it has its own habit list below, so no habit rows, week grid or link to itself) */
 function todayCard(v){const td=ymd(),T=todayItems(),{carry,late,later}=T,I=v==='day'?T.I.filter(i=>i.k!=='h'):T.I;
  const tick=I.filter(i=>i.k!=='r'&&i.k!=='t'),dn=tick.filter(i=>i.done).length,p=tick.length?dn/tick.length:0;
- const open=I.filter(i=>!i.done).sort((a,b)=>(a.tm||'99').localeCompare(b.tm||'99')),done=I.filter(i=>i.done);
+ const open=htoSort(I.filter(i=>!i.done).sort((a,b)=>(a.tm||'99').localeCompare(b.tm||'99'))),done=I.filter(i=>i.done);
  const tog=i=>i.k==='h'?(i.h.kind==='routine'&&i.h.steps&&i.h.steps.length&&!i.done?'data-act="routineGo" data-id="'+i.h.id+'"':'data-act="hTap" data-id="'+i.h.id+'"'):i.k==='d'?'data-act="toggleDay" data-id="'+i.x.id+'"':'data-act="toggleStep" data-g="'+i.o.g.id+'" data-s="'+i.o.s.id+'"';
  const opn=i=>i.k==='h'?'data-act="openHabit" data-id="'+i.h.id+'"':i.k==='d'?'data-act="editDay" data-id="'+i.x.id+'"':i.k==='s'||i.k==='t'?'data-act="open" data-id="'+i.o.g.id+'"':'data-act="schedAll"';
  const col=i=>i.k==='h'?cvar(i.h):i.k==='s'||i.k==='t'?cvar(i.o.g):i.k==='d'?'--c:'+colOf(i.x.goalId&&G(i.x.goalId)):'';
@@ -241,7 +241,7 @@ function todayCard(v){const td=ymd(),T=todayItems(),{carry,late,later}=T,I=v==='
   if(i.k==='r'){const x=i.r.id&&(i.r.k==='rem'||i.r.k==='day')?S.days.find(y=>y.id===i.r.id):null,lab=x&&x.tmr?'Timer':(KIND[i.r.k]||['','Reminder'])[1];return esc(lab+(i.r.body&&i.r.k!=='rem'&&i.r.k!=='day'?' · '+i.r.body:''))}
   if(i.k==='h'){const n=hTarget(i.h);return n>1&&!i.done?Math.min(n,+hVal(i.h,td)||0)+' of '+n+(i.h.unit?' '+esc(i.h.unit):''):''}return''};
  const tail=i=>i.k==='d'&&!i.done?(i.x.auto&&i.x.auto.type?autoBtn('day','data-id="'+i.x.id+'"',i.x,'ic'):'')+dayBell(i.x,'ic'):i.k==='r'&&i.r.id&&(i.r.k==='rem'||i.r.k==='day')?'<button class="ibtn sm hto-off" data-act="schedOff" data-id="'+i.r.id+'" aria-label="Cancel '+esc(i.t)+'">'+ic('plus')+'</button>':'';
- const row=i=>{const sb=sub(i);return'<div class="ud-r hto-r'+(i.done?' d':'')+'" data-k="'+i.k+'" style="'+col(i)+'">'+(i.k==='r'||i.k==='t'?'<span class="hto-i">'+ic(i.k==='t'?'flag':(KIND[i.r.k]||['bell'])[0])+'</span>':'<button class="chk'+(i.done?' on':'')+'" '+tog(i)+' aria-label="'+(i.done?'Mark not done':'Mark done')+': '+esc(i.t)+'">'+ic('check')+'</button>')+'<button class="ud-x" '+opn(i)+'><span class="hto-tt"><span class="ell">'+esc(i.t)+'</span>'+(sb?'<small class="ell">'+sb+'</small>':'')+'</span>'+(i.tm?'<small class="data">'+fmtTime(i.tm)+'</small>':'')+'</button>'+tail(i)+'</div>'};
+ const row=i=>{const sb=sub(i);return'<div class="ud-r hto-r'+(i.done?' d':'')+'" data-k="'+i.k+'" data-key="'+esc(htoKey(i))+'" style="'+col(i)+'">'+(i.k==='r'||i.k==='t'?'<span class="hto-i">'+ic(i.k==='t'?'flag':(KIND[i.r.k]||['bell'])[0])+'</span>':'<button class="chk'+(i.done?' on':'')+'" '+tog(i)+' aria-label="'+(i.done?'Mark not done':'Mark done')+': '+esc(i.t)+'">'+ic('check')+'</button>')+'<button class="ud-x" '+opn(i)+'><span class="hto-tt"><span class="ell">'+esc(i.t)+'</span>'+(sb?'<small class="ell">'+sb+'</small>':'')+'</span>'+(i.tm?'<small class="data">'+fmtTime(i.tm)+'</small>':'')+'</button>'+tail(i)+'</div>'};
  const N=v==='day'?6:Infinity,shown=HTO_ALL?open:open.slice(0,N),hid=open.length-shown.length;
  const seg=tick.length?(tick.length<=14?'<div class="ud-seg">'+[...tick.filter(i=>i.done),...tick.filter(i=>!i.done)].map(i=>'<i class="'+(i.done?'on':'')+'"></i>').join('')+'</div>':'<div class="ud-bar"><i style="width:'+Math.round(p*100)+'%"></i></div>'):'';
  const pz=+S.settings.remPause>Date.now()?'<p class="small rm-pzl">'+ic('bell','ico-s')+' Reminders paused until '+esc(tWhen(+S.settings.remPause).day+' '+tWhen(+S.settings.remPause).time)+' · <button class="link" data-act="remPause" data-m="0">Resume</button></p>':'';
@@ -257,6 +257,41 @@ function todayCard(v){const td=ymd(),T=todayItems(),{carry,late,later}=T,I=v==='
   +(p>=1&&tick.length?'<p class="ud-done">Everything for today is done. Well played.</p>':'')
   +'<div class="ud-l hto-l">'+shown.map(row).join('')+(hid>0?'<button class="hto-more" data-act="htoAll">Show '+hid+' more</button>':HTO_ALL&&open.length>N?'<button class="hto-more" data-act="htoAll">Show less</button>':'')+(done.length?'<div class="hto-dn">'+done.map(row).join('')+'</div>':'')+'</div>'
   +earlier+lat+(v==='day'?'':wk)+'</div></div><button class="hto-fold" data-act="htoFold" hidden><span></span>'+ic('down','ico-s')+'</button>'+(v==='day'?'':'<button class="ud-go" data-act="dayToday"><span>See everything for today</span>'+ic('next','ico-s')+'</button>')+'</section>'}
+/* Today in your own order (1.83.0): hold a row and drag it up or down (touch), drag it (mouse), or Alt+↑/↓ on it.
+   The order is S.settings.htoOrd (keys from htoKey; syncs with the other settings). Rows never moved keep their time
+   slot and moved ones fill the moved slots in your order, so something new still lands by its time. Same on the day page. */
+function htoKey(i){return i.k+':'+(i.k==='h'?i.h.id:i.k==='d'?i.x.id:i.k==='s'?i.o.s.id:i.k==='t'?i.o.g.id:(i.r.id||i.r.k+'|'+i.t))}
+function htoSort(open){const o=S.settings.htoOrd||[];if(!o.length)return open;const ix=new Map(o.map((k,n)=>[k,n])),has=i=>ix.has(htoKey(i));
+ const R=open.filter(has).sort((a,b)=>ix.get(htoKey(a))-ix.get(htoKey(b)));let n=0;return open.map(i=>has(i)?R[n++]:i)}
+(()=>{const ROW='#view .hto .ud-l>.hto-r[data-key]',rows=L=>[...L.querySelectorAll(':scope>.hto-r[data-key]')];let D=null,P=null,EAT=0;
+ const commit=L=>{const ks=rows(L).map(n=>n.dataset.key),old=S.settings.htoOrd||[];S.settings.htoOrd=[...ks,...old.filter(k=>!ks.includes(k))].slice(0,300);save()};
+ const start=(row,y)=>{const L=row.parentNode,rs=rows(L),r=row.getBoundingClientRect(),k=rs.indexOf(row),nx=rs[k+1],pv=rs[k-1];
+  const gap=nx?nx.getBoundingClientRect().top-r.bottom:pv?r.top-pv.getBoundingClientRect().bottom:0;
+  D={row,L,y0:y,s0:scrollY,h:r.height+Math.max(0,gap),c0:r.top+scrollY+r.height/2,ly:y,to:0,
+   items:rs.filter(n=>n!==row).map(n=>{const b=n.getBoundingClientRect();return{n,m:b.top+scrollY+b.height/2,below:b.top>r.top,s:0}})};
+  row.classList.add('hto-drag');L.classList.add('hto-dragging');if(window.vib)vib()};
+ const move=y=>{if(!D)return;D.ly=y;const dy=y-D.y0+(scrollY-D.s0),cc=D.c0+dy;D.row.style.transform='translateY('+dy+'px)';
+  D.items.forEach(it=>{it.s=it.below&&cc>it.m?-D.h:!it.below&&cc<it.m?D.h:0;it.n.style.transform=it.s?'translateY('+it.s+'px)':''});
+  /* near the top or bottom edge the page scrolls along */
+  const top=90,bot=innerHeight-120;if(y<top||y>bot){if(!D.to)D.to=setInterval(()=>{if(!D)return;scrollBy(0,D.ly<top?-9:9);move(D.ly)},16)}else if(D.to){clearInterval(D.to);D.to=0}};
+ const end=()=>{const d=D;if(!d)return;D=null;clearInterval(d.to);EAT=Date.now();const up=d.items.filter(it=>!it.below&&it.s),dn=d.items.filter(it=>it.below&&it.s);
+  d.items.forEach(it=>it.n.style.transform='');d.row.style.transform='';d.row.classList.remove('hto-drag','hto-lift');d.L.classList.remove('hto-dragging');
+  if(!up.length&&!dn.length)return;if(up.length)up[0].n.before(d.row);else dn[dn.length-1].n.after(d.row);commit(d.L)};
+ /* only the row's text starts it: holding the tick still opens comment/skip */
+ addEventListener('pointerdown',e=>{if(D)end();if(e.button>0)return;const row=e.target.closest&&e.target.closest(ROW);if(!row||!e.target.closest('.ud-x'))return;
+  P={row,x:e.clientX,y:e.clientY,mouse:e.pointerType==='mouse'};
+  if(!P.mouse)P.t=setTimeout(()=>{if(P&&P.row===row&&document.contains(row)){row.classList.add('hto-lift');start(row,P.y);P=null}},380)},true);
+ document.addEventListener('pointermove',e=>{if(D){e.preventDefault();move(e.clientY);return}if(!P)return;const m=Math.hypot(e.clientX-P.x,e.clientY-P.y);
+  if(!P.mouse&&m>10){clearTimeout(P.t);P=null}else if(P.mouse&&m>6){const r=P.row,y=P.y;P=null;start(r,y);move(e.clientY)}},{passive:false});
+ ['pointerup','pointercancel','blur'].forEach(k=>addEventListener(k,()=>{if(P){clearTimeout(P.t);P=null}end()},true));
+ document.addEventListener('touchmove',e=>{if(D)e.preventDefault()},{passive:false});
+ addEventListener('scroll',()=>{if(P&&!P.mouse){clearTimeout(P.t);P=null}},{passive:true,capture:true});
+ /* the release after a hold or a drag must not also open the row */
+ addEventListener('click',e=>{if(Date.now()-EAT<500&&e.target.closest&&e.target.closest('#view .hto')){EAT=0;e.stopPropagation();e.preventDefault()}},true);
+ document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest(ROW))e.preventDefault()});
+ document.addEventListener('keydown',e=>{if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;const row=e.target.closest&&e.target.closest(ROW);if(!row)return;e.preventDefault();
+  const sib=e.key==='ArrowUp'?row.previousElementSibling:row.nextElementSibling;if(!sib||!sib.matches('.hto-r[data-key]'))return;
+  if(e.key==='ArrowUp')sib.before(row);else sib.after(row);commit(row.parentNode);e.target.focus()})})();
 /* Home's Today folds once it runs long: one button opens all of it and closes it again, and it stays in reach while you scroll */
 let HTO_OPEN=false;const HTO_MAX=380;
 function htoFit(){const c=document.querySelector('#view .hday.hto .hto-clip'),b=c&&c.closest('.hto').querySelector('.hto-fold');if(!b)return;
