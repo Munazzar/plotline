@@ -41,7 +41,12 @@ public class ReelGuard extends AccessibilityService implements Runnable {
         {}
     };
     static final String[] FB_DESC = { "FbShortsComposerAttachmentComponentSpec_STICKER", "FbShortsComposerAttachmentComponentSpec_GIF" };
-    static final long THROTTLE = 200, COOL = 650, ESC_WIN = 4000, TOAST_GAP = 4000;
+    static final long COOL = 650, ESC_WIN = 4000, TOAST_GAP = 4000, SCROLL_GAP = 1000, LOOK1 = 700, LOOK2 = 1800;
+    /* 1.81.1: what makes it look. Not content changes: a playing video or a loading feed sends those many times a
+       second, and every look reads the app's screen (that drained the battery). Opening the app or a new screen, a
+       tap, a tab, or a swipe does. */
+    static final int EVENTS = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_VIEW_CLICKED
+        | AccessibilityEvent.TYPE_VIEW_SELECTED | AccessibilityEvent.TYPE_VIEW_SCROLLED;
     static final int NODE_CAP = 4000;
     static volatile ReelGuard me;
 
@@ -49,7 +54,6 @@ public class ReelGuard extends AccessibilityService implements Runnable {
     final boolean[] on = new boolean[3];
     final ArrayDeque<Long> acts = new ArrayDeque<Long>();
     long lastCheck, coolUntil, lastToast;
-    boolean pending;
 
     /* is the service switched on in Android's accessibility settings? */
     static boolean enabled(Context c) {
@@ -84,7 +88,7 @@ public class ReelGuard extends AccessibilityService implements Runnable {
         try {
             AccessibilityServiceInfo info = getServiceInfo();
             if (info != null) {
-                info.eventTypes = any ? AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED : 0;
+                info.eventTypes = any ? EVENTS : 0;
                 setServiceInfo(info);
             }
         } catch (Exception e) { }
@@ -98,16 +102,18 @@ public class ReelGuard extends AccessibilityService implements Runnable {
         int w = which(e.getPackageName());
         if (w < 0 || !on[w]) return;
         long now = SystemClock.uptimeMillis();
-        /* a new screen is checked at once; content changes at most every THROTTLE ms, with one check after the burst */
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || now - lastCheck >= THROTTLE) { h.removeCallbacks(this); pending = false; check(); }
-        else if (!pending) { pending = true; h.postDelayed(this, THROTTLE - (now - lastCheck)); }
+        /* a swipe: one look at most every SCROLL_GAP (a feed sends scrolls the whole time you scroll it) */
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) { if (now - lastCheck >= SCROLL_GAP) check(); return; }
+        /* the app opened, a new screen, a tap or a tab: look now, and twice more while the new screen loads */
+        h.removeCallbacks(this); check();
+        h.postDelayed(this, LOOK1); h.postDelayed(this, LOOK2);
     }
 
-    public void run() { pending = false; check(); }
+    public void run() { check(); }
 
     void check() {
         long now = SystemClock.uptimeMillis();
-        if (now < coolUntil) { h.removeCallbacks(this); pending = true; h.postDelayed(this, coolUntil - now); return; }
+        if (now < coolUntil) { h.postDelayed(this, coolUntil - now); return; }
         lastCheck = now;
         AccessibilityNodeInfo root;
         try { root = getRootInActiveWindow(); } catch (Exception e) { return; }
@@ -127,7 +133,7 @@ public class ReelGuard extends AccessibilityService implements Runnable {
         if (home) acts.clear();
         coolUntil = now + COOL;
         /* look again once the app has moved: swiping on to the next Short, or Back landing on another Reel */
-        h.removeCallbacks(this); pending = true; h.postDelayed(this, COOL);
+        h.removeCallbacks(this); h.postDelayed(this, COOL);
         count(w);
         if (now - lastToast > TOAST_GAP) {
             lastToast = now;

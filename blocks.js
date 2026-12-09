@@ -7,7 +7,7 @@
               every day), fr:'hard'|'once'|'wait'|'type' (how to get past it), more (extra minutes), u}]
      allow: [pkg never blocked], distract: [pkg focus blocks by default], fdef: {min, mode:'apps'|'all', lock, fr},
      sect: {yt, ig, fb} parts of apps blocked (1.80.0: Shorts and Reels, ReelGuard.java)
-   A focus session is per phone (localStorage plotline.focus): {id, start, until, apps, all, allow, lock, fr, more,
+   A focus session (1.83.2: always locked, no stopping early or skipping) is per phone (localStorage plotline.focus): {id, start, until, apps, all, allow, lock, fr, more,
    name}; finished and stopped sessions are kept (plotline.focusLog) so a "Focus" habit gets the minutes.
    Native bridge: PlotlineAssist.blockSet(json) -> state, blockState(), blockApps(), blockOpen('usage'|'overlay').
    window.BLOCKS.voice(text) handles "block Instagram for an hour", "focus for 25 minutes", "limit YouTube to 30
@@ -78,7 +78,7 @@ const frTxt=r=>(FR.find(x=>x[0]===(r.fr||'hard'))||FR[0])[1];
 
 /* ---------------- focus ---------------- */
 function startFocus(o){const c=cfg(),now=Date.now(),min=Math.max(1,Math.min(720,+o.min||25));
- const f={id:'focus',start:now,until:o.until&&o.until>now?o.until:now+min*60000,all:o.mode==='all',apps:o.mode==='all'?[]:(o.apps||c.distract),allow:c.allow,lock:!!o.lock,fr:o.lock?'hard':(o.fr||'hard'),more:5,name:o.name||''};
+ const f={id:'focus',start:now,until:o.until&&o.until>now?o.until:now+min*60000,all:o.mode==='all',apps:o.mode==='all'?[]:(o.apps||c.distract),allow:c.allow,lock:true,fr:'hard',more:5,name:o.name||''};
  if(!f.all&&!f.apps.length)return{err:'Pick the apps focus should block first.'};
  LS('plotline.focus',f);push(true);tickStart();return{f}}
 function endFocus(early){const f=LS('plotline.focus');if(!f)return;const end=Math.min(Date.now(),f.until);
@@ -118,7 +118,7 @@ function focusHTML(f){const c=cfg(),d=c.fdef;
  <div class="field"><label>For</label><div class="chips">${[[25,'25 min'],[45,'45 min'],[60,'1 hour'],[120,'2 hours'],[240,'4 hours']].map(([v,t])=>`<button class="chip${d.min===v?' on':''}" data-act="blkFdef" data-f="min" data-v="${v}">${t}</button>`).join('')}<label class="blk-num"><input type="number" min="1" max="720" inputmode="numeric" data-blkf="min" value="${d.min}" aria-label="Minutes"><span>min</span></label></div></div>
  <div class="field"><label>Block</label><div class="seg blk-seg" role="radiogroup">${[['apps','My distracting apps'],['all','Everything']].map(([k,t])=>`<button role="radio" aria-checked="${d.mode===k}" class="${d.mode===k?'on':''}" data-act="blkFdef" data-f="mode" data-v="${k}">${t}</button>`).join('')}</div>
  ${d.mode==='all'?`<small class="muted">Everything except calls, Settings and your never-blocked apps${c.allow.length?` (${esc(appsTxt(c.allow,3))})`:''}. <button class="link small" data-act="blkPick" data-for="allow">${c.allow.length?'Change':'Add apps'}</button></small>`:`<div class="blk-apps">${n?c.distract.slice(0,8).map(pk=>icoHTML(pk)).join('')+(n>8?`<span class="blk-more">+${n-8}</span>`:''):'<span class="small muted">None picked yet</span>'}<button class="btn sm" data-act="blkPick" data-for="distract">${n?'Change':'Choose apps'}</button></div>`}</div>
- <label class="sw"><span>Lock it<small>No stopping early and no extra minutes until it ends</small></span><input type="checkbox" data-blkf="lock" ${d.lock?'checked':''}><i></i></label>
+ <p class="small muted blk-lk">${ic('lock','ico-s')} Focus can’t be stopped early or skipped. It ends at the time you set.</p>
  <div class="actions left"><button class="btn pri" data-act="blkStart" ${d.mode==='apps'&&!n?'disabled':''}>Start focus</button></div></section>`}
 function rulesHTML(R){
  const add=`<div class="blk-add"><button class="blk-ab" data-act="blkNew" data-k="limit"><span>${ic('hourglass')}</span><b>App limit</b><small>Minutes a day in chosen apps</small></button><button class="blk-ab" data-act="blkNew" data-k="sched"><span>${ic('cal')}</span><b>Schedule</b><small>Blocked at set times, like bedtime</small></button><button class="blk-ab" data-act="blkNew" data-k="total"><span>${ic('scr')}</span><b>Phone limit</b><small>Total time on your phone a day</small></button></div>`;

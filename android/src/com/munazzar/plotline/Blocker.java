@@ -77,7 +77,7 @@ import org.json.JSONObject;
    UI and Plotlines itself are never blocked. Restarted by the app, and by StepHours.tick after a reboot. */
 public class Blocker extends Service {
     static final String PREF = "plotline_block", CH = "blocks";
-    static final int NID = 7301, TICK = 1200, ACCENT = 0xFFFFB547;
+    static final int NID = 7301, TICK = 1200, FULL = 5000, ACCENT = 0xFFFFB547;
     static volatile Blocker me;
 
     /* ---------------- rules, kept in SharedPreferences ---------------- */
@@ -96,10 +96,11 @@ public class Blocker extends Service {
     }
 
     /* anything that needs watching right now? */
-    static boolean wanted(JSONObject o, long now) {
+    static boolean wanted(Context c, JSONObject o, long now) {
         JSONObject f = o.optJSONObject("focus");
         if (f != null && f.optLong("until") > now) return true;
-        if (guardLocked(o, now)) return true;
+        /* 1.83.2: the Shorts/Reels lock needs watching only while its Android switch is off (ReelGuard.onUnbind starts us) */
+        if (guardLocked(o, now) && !ReelGuard.enabled(c)) return true;
         JSONArray r = o.optJSONArray("rules");
         if (r != null) for (int i = 0; i < r.length(); i++) { JSONObject x = r.optJSONObject(i); if (x != null && x.optBoolean("on", true)) return true; }
         return false;
@@ -111,7 +112,7 @@ public class Blocker extends Service {
     /* start or stop the service to match the rules and the permissions */
     static void ensure(Context c) {
         Context a = c.getApplicationContext();
-        boolean want = wanted(cfg(a), System.currentTimeMillis()) && ready(a);
+        boolean want = wanted(a, cfg(a), System.currentTimeMillis()) && ready(a);
         Blocker b = me;
         if (want && b == null) {
             try {
@@ -175,7 +176,7 @@ public class Blocker extends Service {
     /* stop, unless new rules arrived in the meantime (ensure() sees this instance until onDestroy and won't start another) */
     void quit() {
         ui.post(new Runnable() { public void run() {
-            if (wanted(cfg(Blocker.this), System.currentTimeMillis()) && ready(Blocker.this)) { loop(); return; }
+            if (wanted(Blocker.this, cfg(Blocker.this), System.currentTimeMillis()) && ready(Blocker.this)) { loop(); return; }
             hideNow(); stopForeground(true); stopSelf();
         } });
     }
@@ -184,12 +185,12 @@ public class Blocker extends Service {
         public void onReceive(Context c, Intent i) {
             String a = i.getAction();
             if (Intent.ACTION_SCREEN_OFF.equals(a)) { screen = false; fg = null; ui.post(new Runnable() { public void run() { hideNow(); } }); }
-            else { screen = true; loop(); }
+            else { screen = true; fullAt = 0; loop(); }
         }
     };
 
     /* a rule changed or the app asked: check right away */
-    void poke() { usedAt = 0; neverAt = 0; loop(); }
+    void poke() { usedAt = 0; neverAt = 0; fullAt = 0; loop(); }
 
     final Runnable tick = new Runnable() {
         public void run() {
@@ -205,14 +206,27 @@ public class Blocker extends Service {
         bg.post(tick);
     }
 
-    /* one look: who is in front, is it blocked, keep the screen and the notification right */
+    /* the rules, parsed again only when they change (1.83.2: this ran every tick) */
+    String cfgRaw; JSONObject cfgObj;
+    JSONObject cfgNow() {
+        String r = prefs(this).getString("cfg", "{}");
+        if (cfgObj == null || !r.equals(cfgRaw)) { cfgRaw = r; try { cfgObj = new JSONObject(r); } catch (Exception e) { cfgObj = new JSONObject(); } }
+        return cfgObj;
+    }
+    long fullAt;             /* the last full look */
+
+    /* one look: who is in front, is it blocked, keep the screen and the notification right. 1.83.2: when the app in
+       front hasn't changed, the full look (rules, minutes, schedules, the lock screen) runs only every FULL ms */
     void step() {
         long now = System.currentTimeMillis();
-        JSONObject o = cfg(this);
-        if (!wanted(o, now)) { finishFocus(o, now); quit(); return; }
+        String was = fg;
+        readFg(now);
+        if (now - fullAt < FULL && (fg == null ? was == null : fg.equals(was))) return;
+        fullAt = now;
+        JSONObject o = cfgNow();
+        if (!wanted(this, o, now)) { finishFocus(o, now); quit(); return; }
         if (!ready(this)) { ui.post(new Runnable() { public void run() { hideNow(); } }); setNote("Blocks need Usage access and Display over other apps"); return; }
         finishFocus(o, now);
-        readFg(now);
         KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         final Hit h = (km != null && km.isKeyguardLocked()) ? null : find(this, o, fg, now, usedNow(now, o));
         final String p = fg;
@@ -235,10 +249,14 @@ public class Blocker extends Service {
         lastQ = now;
     }
 
-    /* minutes used today per app (ms), read every 10 s; the app in front gets the time since then added */
+    /* minutes used today per app (ms), read every 60 s (1.83.2, was 10 s); in between, each app in front gets its time
+       added as it goes */
     Map<String, Long> usedNow(long now, JSONObject o) {
-        if (now - usedAt > 10000 || !sameDay(usedAt, now)) { used = today(this, now); usedAt = now; usedFg = fg; usedFgAt = now; }
-        if (fg == null || !fg.equals(usedFg)) { usedFg = fg; usedFgAt = now; }
+        if (now - usedAt > 60000 || !sameDay(usedAt, now)) { used = today(this, now); usedAt = now; usedFg = fg; usedFgAt = now; }
+        if (fg == null || !fg.equals(usedFg)) {
+            if (usedFg != null && opens(this, usedFg)) { Long v = used.get(usedFg); used.put(usedFg, (v == null ? 0L : v) + Math.max(0, now - usedFgAt)); }
+            usedFg = fg; usedFgAt = now;
+        }
         Map<String, Long> m = new HashMap<String, Long>(used);
         if (fg != null && opens(this, fg)) { Long v = m.get(fg); m.put(fg, (v == null ? 0L : v) + Math.max(0, now - usedFgAt)); }
         return m;
@@ -372,7 +390,7 @@ public class Blocker extends Service {
                 Hit h = new Hit(); h.id = "focus"; h.until = f.optLong("until");
                 h.title = f.optString("name", "").isEmpty() ? "Focus" : f.optString("name");
                 h.why = h.title + " until " + clock(c, h.until) + " · " + mins(h.until - now) + " left";
-                h.fr = f.optBoolean("lock") ? "lock" : f.optString("fr", "hard"); h.more = f.optInt("more", 5);
+                h.fr = "lock"; h.more = 0;   /* 1.83.2: focus can't be skipped or ended early, also sessions from older versions */
                 return h;
             }
         }

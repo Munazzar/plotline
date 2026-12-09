@@ -40,7 +40,10 @@ rec_stop() { adb shell pkill -INT screenrecord; sleep 2; adb pull "/sdcard/$1.mp
 
 # Attach to the app's WebView DevTools socket on localhost:9222.
 forward_devtools() {
-  local s; s=$(adb shell cat /proc/net/unix | grep -ao 'webview_devtools_remote_[0-9]*' | tail -1)
+  # the app's own socket (by pid): a dead earlier process can leave its socket listed after the live one
+  local s p; p=$(adb shell pidof "$PKG" | tr -d '\r' | awk '{print $1}')
+  s=$(adb shell cat /proc/net/unix | grep -ao "webview_devtools_remote_${p:-x}\$\|webview_devtools_remote_${p:-x}[^0-9]" | head -1 | grep -ao 'webview_devtools_remote_[0-9]*')
+  [ -n "$s" ] || s=$(adb shell cat /proc/net/unix | grep -ao 'webview_devtools_remote_[0-9]*' | tail -1)
   [ -n "$s" ] || { log "no WebView devtools socket: is the app running?"; return 1; }
   adb forward --remove tcp:9222 2>/dev/null; adb forward tcp:9222 "localabstract:$s" >/dev/null
 }
