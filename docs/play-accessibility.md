@@ -12,8 +12,8 @@ Policy: https://support.google.com/googleplay/android-developer/answer/10964491
   nothing leaves the phone), and how to turn it off. It has **Agree and continue** and **Not now**, and Android's
   setting is opened only after Agree.
 - The service's description in Android settings (`reel_guard_desc`) repeats it.
-- `packageNames` in `res/xml/reel_guard.xml` limits it to the three apps. It asks for window state and content
-  events only, and for no events at all while every switch is off.
+- `packageNames` in `res/xml/reel_guard.xml` limits it to the three apps. It asks only for window changes, taps,
+  selected tabs and scrolls (no content-change events, 1.83.2), and for no events at all while every switch is off.
 - Privacy policy, section 8 (privacy.html#perms), describes the Accessibility service.
 
 ## Play Console › App content › Accessibility API
