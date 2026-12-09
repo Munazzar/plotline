@@ -489,7 +489,7 @@ const css=document.createElement('style');css.textContent=`
 .rm-a{display:flex;gap:6px;margin-left:auto}
 .sc-p{padding:4px 14px}.sc-l{list-style:none;margin:0;padding:0}
 .sc-r{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid color-mix(in srgb,var(--text) 8%,transparent)}.sc-r:first-child,.sc-d+.sc-r{border-top:0}
-.sc-i{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}.sc-i svg{width:18px;height:18px}
+.sc-i{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;color:var(--accent)}.sc-i svg{width:18px;height:18px}
 .sd-t{flex:1;min-width:0;display:flex;flex-direction:column}.sd-t b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sd-t small,.sc-w small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-w{flex:none;display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.sc-w b{font-size:14px;font-weight:600}
 .sc-r .ibtn svg{transform:rotate(45deg)}.sc-d{padding:14px 0 2px;color:var(--muted)}

@@ -156,7 +156,7 @@ const css=document.createElement('style');css.textContent=`
 .hw-list{display:grid;gap:6px;max-width:760px}
 .hw-r{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);color:var(--text);text-decoration:none;transition:border-color .2s,transform .4s var(--spring,ease)}
 .hw-r:hover{border-color:var(--line-2)}.hw-r:active{transform:scale(.99)}
-.hw-ri{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--bg-2);color:var(--accent)}.hw-ri svg{width:18px;height:18px}
+.hw-ri{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:var(--accent)}.hw-ri svg{width:18px;height:18px}
 .hw-rt{flex:1;min-width:0}.hw-rt b{display:block;font-size:15px;font-weight:650}.hw-rt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .hw-rt mark{background:color-mix(in srgb,var(--accent) 26%,transparent);color:inherit;border-radius:4px;padding:0 1px}
 .hw-live{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}.hw-live svg{width:12px;height:12px;fill:currentColor;stroke:none}
