@@ -34,4 +34,6 @@ public class Player extends Activity {
         TextView t = new TextView(this); t.setText("PLAYER " + p); t.setTextSize(30); root.addView(t);
         setContentView(root);
     }
+    /* --ez stuck true: Back does nothing here (a player that keeps you in it), for ReelGuard's reopen (1.83.4) */
+    @Override public void onBackPressed() { if (!getIntent().getBooleanExtra("stuck", false)) super.onBackPressed(); }
 }

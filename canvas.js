@@ -641,7 +641,7 @@ const css=document.createElement('style');css.textContent=`
 .cvs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:12px}
 .cvs-card{position:relative;display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;min-width:0}
 .cvs-card:hover,.cvs-card:focus-visible{border-color:var(--accent)}
-.cvs-thumb{width:48px;height:48px;flex:none;border-radius:14px;display:grid;place-items:center;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface))}.cvs-thumb svg{width:24px;height:24px}
+.cvs-thumb{width:48px;height:48px;flex:none;border-radius:14px;display:grid;place-items:center;color:var(--accent)}.cvs-thumb svg{width:24px;height:24px}
 .cvs-cb{display:flex;flex-direction:column;gap:2px;min-width:0}.cvs-cb b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cvs-cb small{color:var(--muted);font-size:12.5px}
 .cvs-dot{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:meBl 1s ease-in-out infinite}
 .cvs-hint{display:flex;gap:6px;align-items:flex-start;margin:6px 2px 8px}

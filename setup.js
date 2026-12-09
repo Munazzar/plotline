@@ -138,7 +138,7 @@ const css=document.createElement('style');css.textContent=`
 .wz-dot{flex:1;height:5px;border-radius:3px;border:0;padding:0;background:var(--line);cursor:pointer;transition:background .3s var(--ease,ease)}
 .wz-dot.ok{background:color-mix(in srgb,var(--accent) 45%,var(--line))}.wz-dot.on{background:var(--accent)}
 .wz-hd{display:flex;align-items:center;gap:12px}.wz-hd h2{margin:0;outline:none}
-.wz-ic{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}.wz-ic svg{width:22px;height:22px}
+.wz-ic{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;color:var(--accent)}.wz-ic svg{width:22px;height:22px}
 .wz-lead{margin:10px 0 14px}
 .wz-b .panel{padding:0;background:none;border:0;box-shadow:none;margin:0}.wz-b .panel>h3{display:none}
 .wz-cs{display:grid;gap:8px}

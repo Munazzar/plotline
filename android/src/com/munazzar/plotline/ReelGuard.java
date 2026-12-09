@@ -21,8 +21,9 @@ import org.json.JSONObject;
 
 /* Blocks, parts of apps (1.80.0): YouTube Shorts, Instagram Reels and Facebook Reels, while the rest of each app works.
    An accessibility service (res/xml/reel_guard.xml) watches only those three apps. When the screen in front is the
-   full-screen Shorts or Reels player it presses Back; if Back doesn't get you out (3 times in 4 s, e.g. the app was
-   opened straight into a Reel) it goes Home. It re-checks after every action, so swiping to the next Short or tapping
+   full-screen Shorts or Reels player it presses Back. 1.83.4: if Back didn't get you out (the player is still
+   there and you haven't tapped anything since), it reopens the app at its start screen; it never presses Home (that
+   closed the app, and with picture-in-picture on, YouTube kept playing the Short in a small window). It re-checks after every action, so swiping to the next Short or tapping
    the tab again is caught too. Which parts are on comes from the Blocks rules ("sect":{"yt","ig","fb"} in Blocker's
    cfg, sent by blocks.js); with none on the service asks Android for no events at all.
    How the screens are recognised (the apps' own view ids and labels, which can change with their updates):
@@ -41,7 +42,7 @@ public class ReelGuard extends AccessibilityService implements Runnable {
         {}
     };
     static final String[] FB_DESC = { "FbShortsComposerAttachmentComponentSpec_STICKER", "FbShortsComposerAttachmentComponentSpec_GIF" };
-    static final long COOL = 650, ESC_WIN = 4000, TOAST_GAP = 4000, SCROLL_GAP = 1000, LOOK1 = 700, LOOK2 = 1800;
+    static final long COOL = 650, STUCK = 3000, REOPEN_GAP = 5000, TOAST_GAP = 4000, SCROLL_GAP = 1000, LOOK1 = 700, LOOK2 = 1800;
     /* 1.81.1: what makes it look. Not content changes: a playing video or a loading feed sends those many times a
        second, and every look reads the app's screen (that drained the battery). Opening the app or a new screen, a
        tap, a tab, or a swipe does. */
@@ -52,8 +53,8 @@ public class ReelGuard extends AccessibilityService implements Runnable {
 
     final Handler h = new Handler(Looper.getMainLooper());
     final boolean[] on = new boolean[3];
-    final ArrayDeque<Long> acts = new ArrayDeque<Long>();
-    long lastCheck, coolUntil, lastToast;
+    long lastCheck, coolUntil, lastToast, backAt, reopenAt;
+    boolean moved;           /* you tapped or picked a tab since our last Back, or a look found no Short */
 
     /* is the service switched on in Android's accessibility settings? */
     static boolean enabled(Context c) {
@@ -102,6 +103,8 @@ public class ReelGuard extends AccessibilityService implements Runnable {
         int w = which(e.getPackageName());
         if (w < 0 || !on[w]) return;
         long now = SystemClock.uptimeMillis();
+        int t = e.getEventType();
+        if (t == AccessibilityEvent.TYPE_VIEW_CLICKED || t == AccessibilityEvent.TYPE_VIEW_SELECTED) moved = true;
         /* a swipe: one look at most every SCROLL_GAP (a feed sends scrolls the whole time you scroll it) */
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) { if (now - lastCheck >= SCROLL_GAP) check(); return; }
         /* the app opened, a new screen, a tap or a tab: look now, and twice more while the new screen loads */
@@ -122,15 +125,15 @@ public class ReelGuard extends AccessibilityService implements Runnable {
         if (w < 0 || !on[w]) return;
         boolean hit;
         try { hit = w == 2 ? facebook(root) : byId(root, PKG[w], IDS[w]); } catch (Exception e) { hit = false; }
-        if (hit) act(w, now);
+        if (hit) act(w, now); else { moved = true; backAt = 0; }
     }
 
     void act(int w, long now) {
-        while (!acts.isEmpty() && now - acts.peekFirst() > ESC_WIN) acts.pollFirst();
-        acts.addLast(now);
-        boolean home = acts.size() >= 3;
-        performGlobalAction(home ? GLOBAL_ACTION_HOME : GLOBAL_ACTION_BACK);
-        if (home) acts.clear();
+        /* Back didn't leave the player: you're still on it and did nothing in between */
+        boolean stuck = backAt > 0 && !moved && now - backAt < STUCK;
+        if (stuck && now - reopenAt > REOPEN_GAP && reopen(w)) { reopenAt = now; backAt = 0; }
+        else { performGlobalAction(GLOBAL_ACTION_BACK); backAt = now; }
+        moved = false;
         coolUntil = now + COOL;
         /* look again once the app has moved: swiping on to the next Short, or Back landing on another Reel */
         h.removeCallbacks(this); h.postDelayed(this, COOL);
@@ -139,6 +142,17 @@ public class ReelGuard extends AccessibilityService implements Runnable {
             lastToast = now;
             try { Toast.makeText(this, WHAT[w] + " blocked by Plotlines", Toast.LENGTH_SHORT).show(); } catch (Exception e) { }
         }
+    }
+
+    /* the app again, from its start screen (its own task cleared, so nothing is left in the background to keep playing) */
+    boolean reopen(int w) {
+        try {
+            android.content.Intent i = getPackageManager().getLaunchIntentForPackage(PKG[w]);
+            if (i == null) return false;
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(i);
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     /* today's count per app, for the Blocks page: prefs "sectn" = {"d":"2026-12-05","yt":3,...} */

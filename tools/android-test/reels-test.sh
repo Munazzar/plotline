@@ -69,6 +69,10 @@ for row in "${RL[@]}"; do
   # opened straight into the player (no feed under it): Back leaves the app
   adb shell am force-stop $P; adb shell am start -n $P/fake.Player >/dev/null; sleep 3
   case "$(front)" in *fake.Player) bug "$K: opened straight into the player and stayed" ;; *) ok "$K: opened straight into the player, left to $(front)" ;; esac
+  # 1.83.4: a player Back cannot leave: the app is reopened at its start screen, never sent Home (Home closed the app and
+  # let YouTube keep playing in picture-in-picture)
+  adb shell am start -n $P/fake.Feed >/dev/null; sleep 1.5; adb shell am start -n $P/fake.Player --ez stuck true >/dev/null; sleep 4
+  [ "$(front)" = "$P/fake.Feed" ] && ok "$K: Back stuck in the player: reopened at the start screen" || bug "$K: Back stuck in the player: in front is $(front)"
   C1=$(count $K); [ $((C1 - C0)) -ge 11 ] && ok "$K: counted $((C1 - C0)) today" || bug "$K: count went $C0 -> $C1"
   shot reels-$K >/dev/null
   launch >/dev/null 2>&1
