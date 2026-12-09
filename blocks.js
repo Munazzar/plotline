@@ -50,8 +50,26 @@ let PUSHED='';
    first, so while it runs the phone only gets the apps that were on the list when it started, even if another device
    or an older copy adds some. */
 const lockedNow=()=>{const f=LS('plotline.focus');return!!(f&&f.lock&&f.until>Date.now())};
+/* timer lock (1.84.0): c.tl={until,rules,allow,sect}, a copy of the blocks when it started. Until it runs out no block can be
+   turned off, deleted or made weaker, nothing can be added to Never blocked, Shorts/Reels blocking stays on, and the passcode
+   doesn't open it. New blocks and stricter ones are fine. push() also sends the copy of any block that's weaker now than when
+   the lock started (say, changed on a device with an older Plotlines), so the phone keeps the stricter one. */
+const tlNow=()=>{const t=cfg().tl;return t&&t.until>Date.now()?t:null};
+const DS=r=>(r.days||[]).length?r.days:[0,1,2,3,4,5,6];
+const cov=(r,m)=>{const a=hm(r.from),b=hm(r.to);return a<b?m>=a&&m<b:a>b&&(m>=a||m<b)};
+/* is b at least as strict as a? */
+function stricter(a,b){if(!b||(a.on&&!b.on))return false;
+ if(a.kind!=='total'&&!b.all&&(a.all||!(a.apps||[]).every(p=>(b.apps||[]).includes(p))))return false;
+ if(!(b.allow||[]).every(p=>(a.allow||[]).includes(p))||!DS(a).every(d=>DS(b).includes(d)))return false;
+ if(a.kind==='sched'){for(let m=0;m<1440;m++)if(cov(a,m)&&!cov(b,m))return false}else if(+b.min>+a.min)return false;
+ const x=a.fr||'hard',y=b.fr||'hard';return y==='hard'||(x===y&&(+b.more||5)<=(+a.more||5))}
+const whenL=t=>new Date(t).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const leftL=ms=>{const m=Math.ceil(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?`${d} day${d>1?'s':''}${h?` ${h} h`:''}`:mm(m)};
+const tlMsg=()=>`Your blocks are locked until ${whenL(tlNow().until)}`;
 function push(force){if(!ON())return;const c=cfg(),f=LS('plotline.focus');
- const o={rules:c.rules.map(r=>({...r,apps:r.apps||[],days:r.days||[]})),focus:f&&f.until>Date.now()?f:null,allow:lockedNow()?c.allow.filter(p=>(f.allow||[]).includes(p)):c.allow,sect:c.sect,slock:sLockUntil()};
+ const T=tlNow(),keep=T?T.rules.filter(a=>a.on&&!stricter(a,c.rules.find(b=>b.id===a.id))).map(a=>({...a,id:a.id+'~l'})):[];
+ let A=lockedNow()?c.allow.filter(p=>(f.allow||[]).includes(p)):c.allow;if(T)A=A.filter(p=>(T.allow||[]).includes(p));
+ const o={rules:[...c.rules,...keep].map(r=>({...r,apps:r.apps||[],days:r.days||[]})),focus:f&&f.until>Date.now()?f:null,allow:A,sect:T?Object.fromEntries(Object.keys(c.sect).map(k=>[k,!!(c.sect[k]||(T.sect||{})[k])])):c.sect,slock:sLockUntil()};
  const k=JSON.stringify(o);if(!force&&k===PUSHED)return;PUSHED=k;try{ST=JSON.parse(NA.blockSet(k))||{}}catch(e){}}
 const usedMin=pk=>+((ST.used||{})[pk])||0;
 const usedOf=list=>(list||[]).reduce((a,pk)=>a+usedMin(pk),0);
@@ -96,13 +114,14 @@ function focusHabit(){const t='Focus time';const ex=S.habits.find(h=>h.focus&&h.
 
 /* ---------------- the page ---------------- */
 let TICK=0;
-function tickStart(){clearInterval(TICK);TICK=setInterval(()=>{if(cur.p!=='blocks'){clearInterval(TICK);TICK=0;return}const f=LS('plotline.focus');if(f&&f.until<=Date.now()){endFocus(false);render(false);return}const el=$('#blkClock');if(el&&f)el.textContent=clock(f.until-Date.now())},1000)}
+function tickStart(){clearInterval(TICK);TICK=setInterval(()=>{if(cur.p!=='blocks'){clearInterval(TICK);TICK=0;return}const f=LS('plotline.focus');if(f&&f.until<=Date.now()){endFocus(false);render(false);return}const el=$('#blkClock');if(el&&f){el.textContent=clock(f.until-Date.now());const g=$('#blkRing');if(g)g.style.strokeDashoffset=RING*Math.min(1,(Date.now()-f.start)/(f.until-f.start))}},1000)}
+const RING=2*Math.PI*54;
 const clock=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
 function vBlocks(){settle();push(false);state();credit();const c=cfg(),f=focusNow(),R=c.rules;
  const live=R.filter(r=>status(r).now);
- const sub=f?`Focus until ${new Date(f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`:live.length?`${live.length} blocking now`:R.filter(r=>r.on).length?`${R.filter(r=>r.on).length} on · nothing blocked right now`:'Limits, focus and schedules';
+ const T=tlNow(),sub=T&&!f?`Locked until ${whenL(T.until)}`:f?`Focus until ${new Date(f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`:live.length?`${live.length} blocking now`:R.filter(r=>r.on).length?`${R.filter(r=>r.on).length} on · nothing blocked right now`:'Limits, focus and schedules';
  const head=`<header class="ph"><div><h1>Blocks</h1><div class="data">${esc(sub)}</div></div><div class="ph-r"><button class="ibtn" data-act="blkSet" aria-label="Blocks settings" title="Never blocked, focus apps">${ic('tune')}</button>${typeof gear==='function'?gear():''}</div></header>`;
- return head+needHTML()+focusHTML(f)+rulesHTML(R)+sectHTML()+allowHTML()+todayHTML()+`<p class="small muted rv me-priv">${ic('lock','ico-s')} Blocks run on your phone from Android’s own usage data. Nothing about the apps you use leaves the phone, except your rules, which sync with your Plotlines data.</p>`}
+ return head+needHTML()+focusHTML(f)+rulesHTML(R)+lockHTML()+sectHTML()+allowHTML()+todayHTML()+`<p class="small muted rv me-priv">${ic('lock','ico-s')} Blocks run on your phone from Android’s own usage data. Nothing about the apps you use leaves the phone, except your rules, which sync with your Plotlines data.</p>`}
 function needHTML(){if(!(typeof NATIVE!=="undefined"&&NATIVE))return`<div class="panel rv blk-need"><p class="small">Blocking runs in the Plotlines Android app. Rules you make here sync to your phone and work there.</p></div>`;
  if(!ON())return`<div class="panel rv blk-need"><p class="small">Update the Plotlines app to use Blocks.</p></div>`;
  if(ST.usage&&ST.overlay)return'';
@@ -110,9 +129,9 @@ function needHTML(){if(!(typeof NATIVE!=="undefined"&&NATIVE))return`<div class=
  return`<section class="panel rv blk-need"><h3>Two permissions, once</h3><p class="small muted">Android needs both before Plotlines can block anything.</p><ul class="blk-steps">${row(ST.usage,'Usage access','To see which app is open and count its minutes. The same data Digital Wellbeing uses.','usage')}${row(ST.overlay,'Display over other apps','To cover a blocked app with the Plotlines block screen.','overlay')}</ul></section>`}
 function focusHTML(f){const c=cfg(),d=c.fdef;
  if(f){const left=f.until-Date.now(),tot=f.until-f.start,p=Math.max(0,Math.min(1,1-left/tot));
-  return`<section class="panel rv blk-focus on"><div class="blk-fh"><span class="blk-fi">${ic('hourglass')}</span><div><b>${esc(f.name||'Focus')}</b><small>${f.all?'Everything except your never-blocked apps':esc(appsTxt(f.apps,4))}${f.lock?' · locked':''}</small></div></div>
-  <div class="blk-clock"><b id="blkClock">${clock(left)}</b><small>until ${new Date(f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</small></div><div class="blk-bar"><i style="width:${Math.round(p*100)}%"></i></div>
-  <div class="actions left wrap"><button class="btn sm" data-act="blkMore" data-v="15">+15 min</button><button class="btn sm" data-act="blkMore" data-v="30">+30 min</button>${f.lock?`<span class="small muted blk-lk">${ic('lock','ico-s')} Locked until it ends</span>`:`<button class="btn sm ghost" data-act="blkStop">Stop focus</button>`}</div></section>`}
+  return`<section class="panel rv blk-focus on"><div class="blk-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="blkRing" cx="60" cy="60" r="54" stroke-dasharray="${RING.toFixed(1)}" style="stroke-dashoffset:${(RING*p).toFixed(1)}"/></svg><div><b id="blkClock">${clock(left)}</b><small>until ${tm(f.until)}</small></div></div>
+  <div class="blk-fx"><b>${esc(f.name||'Focus')}</b><small>${f.all?'Everything except calls, Settings and your never-blocked apps':esc(appsTxt(f.apps,4))}</small>${f.all?'':`<div class="blk-apps">${f.apps.slice(0,6).map(pk=>icoHTML(pk,'sm')).join('')}</div>`}
+  <div class="actions left wrap"><button class="btn sm" data-act="blkMore" data-v="15">+15 min</button><button class="btn sm" data-act="blkMore" data-v="30">+30 min</button></div><span class="small muted blk-lk">${ic('lock','ico-s')} Can’t be stopped until it ends</span></div></section>`}
  const n=c.distract.length;
  return`<section class="panel rv blk-focus"><div class="blk-fh"><span class="blk-fi">${ic('hourglass')}</span><div><b>Focus</b><small>Block distracting apps for a while.</small></div></div>
  <div class="field"><label>For</label><div class="chips">${[[25,'25 min'],[45,'45 min'],[60,'1 hour'],[120,'2 hours'],[240,'4 hours']].map(([v,t])=>`<button class="chip${d.min===v?' on':''}" data-act="blkFdef" data-f="min" data-v="${v}">${t}</button>`).join('')}<label class="blk-num"><input type="number" min="1" max="720" inputmode="numeric" data-blkf="min" value="${d.min}" aria-label="Minutes"><span>min</span></label></div></div>
@@ -121,11 +140,24 @@ function focusHTML(f){const c=cfg(),d=c.fdef;
  <p class="small muted blk-lk">${ic('lock','ico-s')} Focus can’t be stopped early or skipped. It ends at the time you set.</p>
  <div class="actions left"><button class="btn pri" data-act="blkStart" ${d.mode==='apps'&&!n?'disabled':''}>Start focus</button></div></section>`}
 function rulesHTML(R){
- const add=`<div class="blk-add"><button class="blk-ab" data-act="blkNew" data-k="limit"><span>${ic('hourglass')}</span><b>App limit</b><small>Minutes a day in chosen apps</small></button><button class="blk-ab" data-act="blkNew" data-k="sched"><span>${ic('cal')}</span><b>Schedule</b><small>Blocked at set times, like bedtime</small></button><button class="blk-ab" data-act="blkNew" data-k="total"><span>${ic('scr')}</span><b>Phone limit</b><small>Total time on your phone a day</small></button></div>`;
+ const add=ADD();
  if(!R.length)return`<section class="rv"><div class="st-h"><h3>Your blocks</h3></div><p class="small muted" style="margin:0 2px 10px">Make your first one:</p>${add}</section>`;
  return`<section class="rv"><div class="st-h"><h3>Your blocks</h3><span class="small muted">${R.filter(r=>r.on).length} of ${R.length} on</span></div><div class="panel blk-list">${R.map(r=>{const s=status(r),ic2=r.kind==='total'?`<span class="blk-ai blk-al">${ic('scr')}</span>`:r.kind==='sched'&&r.all?`<span class="blk-ai blk-al">${ic('cal')}</span>`:`<span class="blk-stack">${(r.apps||[]).slice(0,3).map(pk=>icoHTML(pk)).join('')||`<span class="blk-ai blk-al">?</span>`}</span>`;
   return`<div class="blk-r${r.on?'':' off'}${s.now?' now':''}"><button class="blk-rb" data-act="blkEdit" data-id="${r.id}">${ic2}<span class="blk-rt"><b>${esc(title(r))}${s.now?' <em>blocking now</em>':granted(r)?' <em class="g">extra time</em>':''}</b><small>${esc(s.sub)}</small>${s.p!=null&&ON()?`<i class="blk-pb"><i style="width:${Math.round(s.p*100)}%"></i></i>`:''}<small class="blk-fr">${esc(frTxt(r))}</small></span></button><label class="blk-tg" aria-label="${r.on?'Turn off':'Turn on'} ${esc(title(r))}"><input type="checkbox" data-blkon="${r.id}" ${r.on?'checked':''}><i></i></label></div>`}).join('')}</div>
- <p class="small muted" style="margin:12px 2px 8px">Add another</p>${add}</section>`}
+ <button class="blk-newb" data-act="blkAdd">${ic('plus')}<b>New block</b></button></section>`}
+/* the timer lock: a card under the blocks, and a sheet to start or lengthen it */
+function lockHTML(){const c=cfg(),T=tlNow();if(!T&&!c.rules.length&&!sectAny())return'';
+ return`<section class="rv"><div class="panel blk-tl${T?' on':''}"><span class="blk-fi">${ic('lock')}</span><span><b>${T?'Blocks locked':'Lock my blocks'}</b><small>${T?`${leftL(T.until-Date.now())} left · until ${whenL(T.until)}`:'For a day or more. Not even the passcode can undo it.'}</small></span><button class="btn sm${T?' ghost':''}" data-act="blkLock">${T?'Lock longer':'Lock'}</button></div></section>`}
+let LK=1;
+function lkHTML(){const T=tlNow(),base=T?T.until:Date.now(),until=base+LK*864e5;
+ return`<div id="blkLk"><div class="data">Blocks</div><h2 style="margin-top:6px">${T?'Lock longer':'Lock your blocks'}</h2>
+ <p class="muted">${T?`Locked until ${whenL(T.until)} now. This adds to it.`:'Until the time is up, no block can be turned off, deleted or made weaker, nothing can be added to Never blocked, and Shorts and Reels blocking stays on. Not even the passcode opens it. You can still add blocks and make them stricter.'}</p>
+ <div class="field" style="margin-top:16px"><label>${T?'Add':'For'}</label><div class="chips">${[[1,'1 day'],[3,'3 days'],[7,'1 week'],[14,'2 weeks']].map(([v,t])=>`<button class="chip${LK===v?' on':''}" data-act="blkLockD" data-v="${v}">${t}</button>`).join('')}<label class="blk-num"><input type="number" min="1" max="30" inputmode="numeric" data-blklk="1" value="${LK}" aria-label="Days"><span>days</span></label></div></div>
+ <div class="blk-warn">${ic('alert','ico-s')}<span><b>This can’t be undone.</b><small>The lock ends ${whenL(until)}, not before. Uninstalling Plotlines is the only way around it: Android always lets you uninstall an app.</small></span></div>
+ <div class="actions"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" data-act="blkLockGo">${T?'Add':'Lock for'} ${LK} day${LK>1?'s':''}</button></div></div>`}
+const lkPaint=()=>{const e=$('#blkLk');if(e)e.outerHTML=lkHTML()};
+/* New block: the three kinds */
+const ADD=()=>`<div class="blk-add"><button class="blk-ab" data-act="blkNew" data-k="limit"><span>${ic('hourglass')}</span><b>App limit</b><small>Minutes a day in chosen apps</small></button><button class="blk-ab" data-act="blkNew" data-k="sched"><span>${ic('cal')}</span><b>Schedule</b><small>Blocked at set times, like bedtime</small></button><button class="blk-ab" data-act="blkNew" data-k="total"><span>${ic('scr')}</span><b>Phone limit</b><small>Total time on your phone a day</small></button></div>`;
 /* parts of apps (1.80.0): Shorts and Reels go, the rest of the app stays. Android side: ReelGuard.java, an accessibility
    service that presses Back on those screens; it needs its switch in Android's Accessibility settings (ST.access).
    1.81.0: a guided setup (Play's disclosure first, then the switch, with Android's "restricted setting" step only when
@@ -138,16 +170,16 @@ const sectAny=()=>{const c=cfg();return SECT.some(([k])=>c.sect[k])};
 const tm=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 const when=t=>{const d=new Date(t);return ymd(d)===ymd()?tm(t):d.toLocaleDateString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})};
 /* how the switches are locked right now: {pin} or {focus: until} or null */
-function sLock(){const c=cfg();if(c.pin&&c.pin.h)return{pin:1};const f=LS('plotline.focus');return f&&f.lock&&f.until>Date.now()?{focus:f.until}:null}
-const sLockUntil=()=>{const l=sLock();return l?(l.pin?8.64e15:l.focus):0};
+function sLock(){const c=cfg(),T=tlNow();if(T)return{tl:T.until};if(c.pin&&c.pin.h)return{pin:1};const f=LS('plotline.focus');return f&&f.lock&&f.until>Date.now()?{focus:f.until}:null}
+const sLockUntil=()=>{const c=cfg();if(c.pin&&c.pin.h)return 8.64e15;const l=sLock();return l?(l.tl||l.focus):0};
 const needSetup=()=>ON()&&sectAny()&&ST.access===false;
 function sectHTML(){const c=cfg(),n=(ST.sectn&&ST.sectn.d===ymd())?ST.sectn:{},L=sLock();
  const offs=(ST.log||[]).filter(x=>x.k==='off'&&Date.now()-x.t<7*864e5);
- const lockTxt=L?(L.pin?'Locked with a passcode':`Locked until ${tm(L.focus)} (focus)`):'';
+ const lockTxt=L?(L.tl?`Locked until ${whenL(L.tl)}`:L.pin?'Locked with a passcode':`Locked until ${tm(L.focus)} (focus)`):'';
  const setup=needSetup()?`<button class="blk-sn" data-act="blkSetup"><span class="blk-fi">${ic('shield')}</span><span><b>Finish setting up</b><small>One switch in Android, about 30 seconds</small></span>${ic('next','ico-s')}</button>`:'';
  const lock=!SECT.some(([k])=>c.sect[k])?'':c.pin&&c.pin.h?`<div class="blk-lock on"><span>${ic('lock','ico-s')}<b>Passcode on</b><small>Turning these off needs it.${c.pinReset?` ${Date.now()-c.pinReset>=PINWAIT?'You can remove it now.':`Can be removed without it after ${when(c.pinReset+PINWAIT)}.`}`:''}</small></span><button class="btn sm ghost" data-act="blkPin" data-k="menu">Manage</button></div>`
   :`<div class="blk-lock"><span>${ic('lock','ico-s')}<b>Lock with a passcode</b><small>So turning these off takes a passcode. Give it to someone you trust.</small></span><button class="btn sm" data-act="blkPin" data-k="set">Set</button></div>`;
- return`<section class="rv" id="blkSect"><div class="st-h"><h3>Block parts of apps</h3>${L&&L.focus?`<span class="small muted blk-lk">${ic('lock','ico-s')} ${esc(lockTxt)}</span>`:''}</div><div class="panel blk-list">${setup}${SECT.map(([k,pk,t,x])=>{const on=c.sect[k],m=+n[k]||0;
+ return`<section class="rv" id="blkSect"><div class="st-h"><h3>Block parts of apps</h3>${L&&(L.focus||L.tl)?`<span class="small muted blk-lk">${ic('lock','ico-s')} ${esc(lockTxt)}</span>`:''}</div><div class="panel blk-list">${setup}${SECT.map(([k,pk,t,x])=>{const on=c.sect[k],m=+n[k]||0;
   return`<div class="blk-r${on?'':' off'}"><div class="blk-rb blk-sr">${appOf(pk)?icoHTML(pk):`<span class="blk-ai blk-al">${esc(t[0])}</span>`}<span class="blk-rt"><b>${t}</b><small>${on&&m?`Blocked ${m} time${m===1?'':'s'} today · `:''}${x}</small></span></div><label class="blk-tg" aria-label="${on?'Stop blocking':'Block'} ${t}"><input type="checkbox" data-blksect="${k}" ${on?'checked':''}><i></i></label></div>`}).join('')}${lock}
   ${offs.length?`<p class="small blk-offs">${ic('alert','ico-s')} Switched off in Android settings ${offs.slice(-3).map(x=>when(x.t)).join(', ')}</p>`:''}</div></section>`}
 
@@ -207,13 +239,13 @@ function sectSet(k,on,el){const c=cfg(),s=SECT.find(x=>x[0]===k),L=sLock();
  const apply=()=>{c.sect[k]=on;saveAll();if(on&&needSetup())return setupOpen();toast(on?`${s[2]} blocked`:`${s[2]} allowed again`)};
  if(on||!L)return apply();
  if(el)el.checked=true;
- if(L.focus)return toast(`Locked until ${tm(L.focus)}, when focus ends`);
+ if(L.tl)return toast(tlMsg());if(L.focus)return toast(`Locked until ${tm(L.focus)}, when focus ends`);
  pinOpen('check',{why:`Type the passcode to stop blocking ${s[2]}.`,then:apply})}
 /* apps that always open, whatever blocks are on: right on the page, add and remove here */
 function allowHTML(){const c=cfg();
  return`<section class="rv" id="blkAllow"><div class="st-h"><h3>Never blocked</h3><button class="link" data-act="blkPick" data-for="allow">${c.allow.length?'Change':'Add apps'}</button></div><div class="panel blk-allow">${c.allow.length?`<div class="blk-chips">${c.allow.map(pk=>`<span class="blk-chip">${icoHTML(pk,'sm')}<b>${esc(lab(pk))}</b><button class="blk-x" data-act="blkAllowDel" data-k="${esc(pk)}" aria-label="Let blocks cover ${esc(lab(pk))} again">${ic('plus','x45')}</button></span>`).join('')}<button class="blk-chip add" data-act="blkPick" data-for="allow">${ic('plus')}<b>Add</b></button></div>`:`<button class="blk-empty" data-act="blkPick" data-for="allow"><span class="blk-fi">${ic('plus')}</span><span><b>Add apps that should always open</b><small>Maps, banking, your authenticator, work chat</small></span></button>`}<p class="small muted blk-an">Calls, Settings, the home screen and Plotlines are always open too.</p></div></section>`}
 function todayHTML(){if(!ON())return'';const L=(ST.log||[]).filter(x=>ymd(new Date(x.t))===ymd()),b=L.filter(x=>x.k==='b'),m=L.filter(x=>x.k==='m'),fm=Math.round((focusByDay()[ymd()]||0)+(()=>{const f=focusNow();return f?(Date.now()-f.start)/60000:0})());
- if(!b.length&&!m.length&&!fm)return'';const nm=id=>id==='focus'?'focus':(()=>{const r=cfg().rules.find(x=>x.id===id);return r?title(r):'a block'})();
+ if(!b.length&&!m.length&&!fm)return'';const nm=id=>id==='focus'?'focus':(()=>{id=String(id).replace(/~l$/,'');const r=cfg().rules.find(x=>x.id===id);return r?title(r):'a block'})();
  const ev=[...L].filter(x=>x.k==='b'||x.k==='m').reverse().slice(0,8);
  return`<section class="rv"><div class="st-h"><h3>Today</h3></div><div class="sc-stats blk-st"><div><b>${b.length}</b><small>time${b.length===1?'':'s'} blocked</small></div><div><b>${m.length}</b><small>extra time</small></div><div><b>${fm?mm(fm):'—'}</b><small>focus</small></div></div>
  ${ev.length?`<div class="panel blk-ev">${ev.map(x=>`<div><span>${new Date(x.t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span>${icoHTML(x.p,'sm')}<b>${esc(lab(x.p))}</b><small>${x.k==='b'?'blocked by '+esc(nm(x.r)):`${x.n||5} more minutes · ${esc(nm(x.r))}`}</small></div>`).join('')}</div>`:''}</section>`}
@@ -235,8 +267,9 @@ function edHTML(){const r=ED.r,k=r.kind,isNew=!cfg().rules.some(x=>x.id===r.id);
  b+=`<div class="field"><label>When it’s blocking</label><div class="blk-frs">${FR.map(([v,t,x])=>`<label class="blk-fro${(r.fr||'hard')===v?' on':''}"><input type="radio" name="blkfr" data-blke="fr" value="${v}" ${(r.fr||'hard')===v?'checked':''}><span><b>${t}</b><small>${x}</small></span></label>`).join('')}</div>
  ${r.fr&&r.fr!=='hard'?`<div class="chips" style="margin-top:8px">${[5,10,15].map(v=>`<button class="chip${(+r.more||5)===v?' on':''}" data-act="blkEd" data-f="more" data-v="${v}">${v} more min</button>`).join('')}</div>`:''}</div>`;
  b+=`<div class="field"><label for="blkName">Name <small class="muted">(optional)</small></label><input id="blkName" data-blke="name" maxlength="40" value="${esc(r.name||'')}" placeholder="${esc(k==='sched'?'Bedtime':k==='total'?'Phone limit':'Social media')}"></div>`;
- const ok=edOk();
- b+=`<div class="actions">${isNew?'':`<button class="btn danger" data-act="blkDel">Delete</button>`}<button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" data-act="blkSave" ${ok?'':'disabled'}>${isNew?'Add':'Save'}</button></div>`;
+ const ok=edOk(),T=tlNow();
+ if(T&&!isNew)b+=`<p class="small blk-pp">${ic('lock','ico-s')} Locked until ${whenL(T.until)}: you can make this block stricter, not weaker.</p>`;
+ b+=`<div class="actions">${isNew||T?'':`<button class="btn danger" data-act="blkDel">Delete</button>`}<button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" data-act="blkSave" ${ok?'':'disabled'}>${isNew?'Add':'Save'}</button></div>`;
  return`<div id="blkEdit">${b}</div>`}
 /* the apps a schedule for every app, or the phone limit, leaves open (besides calls, Settings and Never blocked) */
 function exceptHTML(r){const L=r.allow||[],c=cfg();return`<div class="blk-apps">${L.length?L.slice(0,10).map(pk=>icoHTML(pk)).join(''):'<span class="small muted">No other apps</span>'}<button class="btn sm" data-act="blkPick" data-for="except">${L.length?'Change':'Choose apps'}</button></div><small class="muted">${r.kind==='total'?'These don’t count toward the limit and stay open.':'These stay open.'} Calls, Settings${c.allow.length?', '+esc(appsTxt(c.allow,3)):''} and Plotlines always do.</small>`}
@@ -267,15 +300,19 @@ Object.assign(ACT,{
  blkStop:()=>{const f=focusNow();if(!f)return;if(f.lock)return toast('Focus is locked until it ends');askConfirm('Stop focus now?',`You’ve done ${mm((Date.now()-f.start)/60000)}. Those minutes still count.`,'Stop focus',()=>{endFocus(true);closeSheet();render(false);toast('Focus stopped')},false)},
  blkMore:d=>{addFocus(+d.v);render(false);toast(`Focus is ${d.v} minutes longer`)},
  blkNew:d=>edOpen(blank(d.k)),
+ blkAdd:()=>openSheet(`<div class="data">Blocks</div><h2 style="margin-top:6px">New block</h2><p class="muted">What kind?</p>${ADD()}<div class="actions"><button class="btn ghost" data-act="close">Cancel</button></div>`),
+ blkLock:()=>{LK=1;openSheet(lkHTML())},
+ blkLockD:d=>{LK=+d.v;lkPaint()},
+ blkLockGo:()=>{const c=cfg(),T=tlNow(),until=(T?T.until:Date.now())+LK*864e5;c.tl={until,at:T?T.at:Date.now(),rules:JSON.parse(JSON.stringify(c.rules)),allow:c.allow.slice(),sect:{...c.sect}};closeSheet();saveAll();push(true);toast(`Blocks locked until ${whenL(until)}`)},
  blkEdit:d=>{const r=cfg().rules.find(x=>x.id===d.id);if(r)edOpen(r)},
  blkEd:d=>{const r=ED.r;if(d.f==='all')r.all=d.v==='1';else r[d.f]=isNaN(+d.v)?d.v:+d.v;edPaint()},
  blkWin:d=>{ED.r.from=d.a;ED.r.to=d.z;edPaint()},
  blkDay:d=>{const r=ED.r,i=+d.v;let D=(r.days||[]).length?r.days.slice():[0,1,2,3,4,5,6];D=D.includes(i)?D.filter(x=>x!==i):[...D,i].sort();if(!D.length)return toast('Keep at least one day');r.days=D.length===7?[]:D;edPaint()},
- blkSave:()=>{if(!edOk())return;const c=cfg(),r={...ED.r,u:Date.now()};r.name=String(r.name||'').trim();const i=c.rules.findIndex(x=>x.id===r.id),isNew=i<0;if(isNew)c.rules.push(r);else c.rules[i]=r;ED=null;closeSheet();saveAll();
+ blkSave:()=>{if(!edOk())return;const c=cfg(),r={...ED.r,u:Date.now()};r.name=String(r.name||'').trim();const i=c.rules.findIndex(x=>x.id===r.id),isNew=i<0;if(!isNew&&tlNow()&&!stricter(c.rules[i],r))return toast(`${tlMsg()}. Changes can only make this block stricter.`);if(isNew)c.rules.push(r);else c.rules[i]=r;ED=null;closeSheet();saveAll();
   toast(isNew?`Added “${esc(title(r))}”`:'Saved')},
- blkDel:()=>{const c=cfg(),id=ED.r.id,i=c.rules.findIndex(x=>x.id===id);if(i<0)return;const r=c.rules[i];askConfirm('Delete this block?',`“${esc(title(r))}” stops blocking right away.`,'Delete',()=>{c.rules.splice(i,1);ED=null;closeSheet();saveAll();toast('Block deleted',()=>{c.rules.splice(Math.min(i,c.rules.length),0,r);saveAll()})})},
+ blkDel:()=>{if(tlNow())return toast(tlMsg());const c=cfg(),id=ED.r.id,i=c.rules.findIndex(x=>x.id===id);if(i<0)return;const r=c.rules[i];askConfirm('Delete this block?',`“${esc(title(r))}” stops blocking right away.`,'Delete',()=>{c.rules.splice(i,1);ED=null;closeSheet();saveAll();toast('Block deleted',()=>{c.rules.splice(Math.min(i,c.rules.length),0,r);saveAll()})})},
  blkPick:d=>{const c=cfg();if(d.for==='distract')pickOpen(c.distract,L=>{c.distract=L;save();render(false)},'Apps focus blocks');
-  else if(d.for==='allow'){if(lockedNow())return toast('Focus is locked. You can add apps to Never blocked when it ends.');pickOpen(c.allow,L=>{if(lockedNow())L=L.filter(p=>c.allow.includes(p));c.allow=L;saveAll();if($('#sheet.on h2')&&/Settings/.test($('#sheet h2').textContent))setSheet()},'Never block these')}
+  else if(d.for==='allow'){if(tlNow())return toast(`${tlMsg()}. You can add apps to Never blocked after that.`);if(lockedNow())return toast('Focus is locked. You can add apps to Never blocked when it ends.');pickOpen(c.allow,L=>{if(lockedNow()||tlNow())L=L.filter(p=>c.allow.includes(p));c.allow=L;saveAll();if($('#sheet.on h2')&&/Settings/.test($('#sheet h2').textContent))setSheet()},'Never block these')}
   else if(d.for==='except')pickOpen(ED.r.allow||[],L=>{ED.r.allow=L;edPaint()},'Keep these open');
   else pickOpen(ED.r.apps,L=>{ED.r.apps=L;edPaint()},'Choose apps')},
  blkAllowDel:d=>{const c=cfg(),i=c.allow.indexOf(d.k);if(i<0)return;c.allow.splice(i,1);saveAll();if($('#sheet.on h2')&&/Settings/.test($('#sheet h2').textContent))setSheet();toast(`${esc(lab(d.k))} can be blocked again`,()=>{c.allow.splice(i,0,d.k);saveAll()})},
@@ -284,7 +321,7 @@ Object.assign(ACT,{
  blkPickNo:()=>{document.querySelector('.blk-dlg')?.remove();PK=null},
  blkSet:()=>setSheet(),
  blkHabit:()=>{focusHabit();closeSheet()},
- blkScreen:d=>{/* from Screen time: block an app at its daily limit */const c=cfg(),lim=(S.settings.act&&S.settings.act.scx&&S.settings.act.scx.lim||{})[d.k]||60;const ex=c.rules.find(r=>r.kind==='limit'&&r.apps.length===1&&r.apps[0]===d.k);closeSheet();
+ blkScreen:d=>{/* from Screen time: block an app at its daily limit */const c=cfg(),lim=(S.settings.act&&S.settings.act.scx&&S.settings.act.scx.lim||{})[d.k]||60;const ex=c.rules.find(r=>r.kind==='limit'&&r.apps.length===1&&r.apps[0]===d.k);closeSheet();if(ex&&tlNow()&&!stricter(ex,{...ex,min:lim,on:true}))return toast(tlMsg());
   if(ex){ex.min=lim;ex.on=true;saveAll();go('blocks');return toast(`${esc(lab(d.k))} is blocked after ${mm(lim)} a day`)}
   const r={...blank('limit'),apps:[d.k],min:lim};c.rules.push(r);saveAll();go('blocks');toast(`${esc(lab(d.k))} is blocked after ${mm(lim)} a day`)}
 });
@@ -295,8 +332,9 @@ function setSheet(){const c=cfg();openSheet(`<div class="data">Blocks</div><h2 s
  <p class="small muted">To stop blocking altogether, turn the blocks off, or take away Plotlines’ usage access in Android’s settings. A block screen can always be closed with Home.</p>
  <div class="actions"><button class="btn pri" data-act="close">Done</button></div>`)}
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset)return;
- if(t.dataset.blkon){const r=cfg().rules.find(x=>x.id===t.dataset.blkon);if(!r)return;r.on=t.checked;r.u=Date.now();saveAll();toast(`${esc(title(r))} ${r.on?'on':'off'}`);return}
+ if(t.dataset.blkon){const r=cfg().rules.find(x=>x.id===t.dataset.blkon);if(!r)return;if(!t.checked&&tlNow()){t.checked=true;return toast(tlMsg())}r.on=t.checked;r.u=Date.now();saveAll();toast(`${esc(title(r))} ${r.on?'on':'off'}`);return}
  if(t.dataset.blksect){sectSet(t.dataset.blksect,t.checked,t);return}
+ if(t.dataset.blklk){LK=Math.max(1,Math.min(30,Math.round(+t.value||1)));lkPaint();return}
  if(t.dataset.blkf){const f=cfg().fdef;if(t.dataset.blkf==='lock')f.lock=t.checked;else{const v=Math.max(1,Math.min(720,Math.round(+t.value||25)));f.min=v}save();render(false);return}
  if(t.dataset.blke&&ED){const k=t.dataset.blke;if(k==='min'){const v=Math.max(1,Math.min(1440,Math.round(+t.value||0)));ED.r.min=v}else ED.r[k]=t.value;if(k!=='name')edPaint();else{const b=$('#blkEdit .btn.pri');if(b)b.disabled=!edOk()}}});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.blke==='name'&&ED)ED.r.name=t.value});
@@ -328,13 +366,13 @@ function voice(raw){const t=nrm(raw).replace(/^(please|can you|could you|hey \w+
   if(!f&&!on.length)return{say:'Nothing is blocked. You can say “block Instagram for an hour” or “limit YouTube to 30 minutes a day”.',chips:OPEN};
   const now=on.filter(r=>status(r).now);return{say:[f?`Focus is on until ${new Date(f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.`:'',on.length?`${on.length} block${on.length===1?' is':'s are'} on${now.length?`, and ${now.map(title).join(', ')} ${now.length===1?'is':'are'} blocking now`:''}.`:''].filter(Boolean).join(' '),chips:OPEN}}
  if((m=/^(block|stop|hide|turn off|no more|unblock|allow|let me (?:see|watch)|turn on)\b.*\b(shorts|reels?)\b/.exec(t))){const off=/^(unblock|allow|let me|turn on)/.test(m[1])||/\b(stop|quit|no longer) blocking|don ?t block/.test(t),c=cfg();
-  const K=/youtube|yt/.test(t)?['yt']:/insta|ig\b/.test(t)?['ig']:/facebook|fb\b/.test(t)?['fb']:m[2]==='shorts'?['yt']:['ig','fb'];const L=sLock();if(off&&L)return{say:L.focus?`Shorts and Reels blocking is locked until ${tm(L.focus)}, when focus ends.`:'Shorts and Reels blocking is locked with a passcode. Turn it off on the Blocks page.',chips:OPEN};K.forEach(k=>c.sect[k]=!off);saveAll();
+  const K=/youtube|yt/.test(t)?['yt']:/insta|ig\b/.test(t)?['ig']:/facebook|fb\b/.test(t)?['fb']:m[2]==='shorts'?['yt']:['ig','fb'];const L=sLock();if(off&&L)return{say:L.tl?`${tlMsg()}, and Shorts and Reels blocking with them.`:L.focus?`Shorts and Reels blocking is locked until ${tm(L.focus)}, when focus ends.`:'Shorts and Reels blocking is locked with a passcode. Turn it off on the Blocks page.',chips:OPEN};K.forEach(k=>c.sect[k]=!off);saveAll();
   const names=K.map(k=>SECT.find(x=>x[0]===k)[2]);const nm=names.length>1?names.join(' and '):names[0];
   return{say:off?`${nm} ${K.length>1?'are':'is'} allowed again.`:`${nm} ${K.length>1?'are':'is'} blocked. The rest of the app${K.length>1?'s':''} still work${K.length>1?'':'s'}.${ON()&&ST.access===false?' Turn on the Android switch on the Blocks page to finish.':''}`,chips:OPEN}}
  if(/^(stop|end|cancel|finish) (the )?focus/.test(t)){const f=focusNow();if(!f)return{say:'There’s no focus session running.'};if(f.lock)return{say:`Focus is locked until ${new Date(f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.`};endFocus(true);if(cur.p==='blocks')render(false);return{say:'Focus stopped. Your apps are open again.'}}
  if((m=new RegExp('^(?:start |begin |turn on )?focus(?: mode)?(?: for)? '+DUR).exec(t))){const min=durMin(numOf(m[1]),m[2]);const c=cfg();const r=startFocus({min,mode:c.distract.length?c.fdef.mode:'all',lock:false,fr:c.fdef.fr});if(r.err)return{say:r.err,chips:OPEN};if(cur.p==='blocks')render(false);return{say:`Focus for ${say(min)}, until ${new Date(r.f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.${r.f.all?' Everything except calls and your never-blocked apps is blocked.':` ${appsTxt(r.f.apps,4)} ${r.f.apps.length===1?'is':'are'} blocked.`}`,chips:OPEN}}
  if((m=new RegExp('^(?:limit|cap|restrict) (.+?) to '+DUR+'(?: a| per| each)? ?(?:day|daily)?$').exec(t))){const F=findApps(m[1]);if(!F.apps.length)return{say:`I couldn’t find ${raw.replace(/^.*?(limit|cap|restrict)\s+/i,'').split(/\s+to\s+/i)[0]} on this phone.`,chips:OPEN};
-  const min=durMin(numOf(m[2]),m[3]),c=cfg();const ex=c.rules.find(r=>r.kind==='limit'&&r.apps.length===F.apps.length&&F.apps.every(p=>r.apps.includes(p)));if(ex){ex.min=min;ex.on=true;ex.u=Date.now()}else c.rules.push({...blank('limit'),apps:F.apps,min});saveAll();
+  const min=durMin(numOf(m[2]),m[3]),c=cfg();const ex=c.rules.find(r=>r.kind==='limit'&&r.apps.length===F.apps.length&&F.apps.every(p=>r.apps.includes(p)));if(ex&&tlNow()&&!stricter(ex,{...ex,min,on:true}))return{say:`${tlMsg()}, so that limit can only get shorter.`,chips:OPEN};if(ex){ex.min=min;ex.on=true;ex.u=Date.now()}else c.rules.push({...blank('limit'),apps:F.apps,min});saveAll();
   return{say:`${appsTxt(F.apps,4)} ${F.apps.length===1?'is':'are'} now limited to ${say(min)} a day${F.apps.length>1?' together':''}.${F.miss.length?` I couldn’t find ${F.miss.join(', ')}.`:''}`,chips:OPEN}}
  if((m=/^(?:block|no) (.+?) (?:from|between) (.+?) (?:to|and|until|till) (.+)$/.exec(t))){const a=atTime(m[2]),z=atTime(m[3]);const all=/^(everything|all( apps)?|my phone|the phone)$/.test(m[1]);const F=all?{apps:[],miss:[]}:findApps(m[1]);
   if(!a||!z)return null;if(!all&&!F.apps.length)return{say:`I couldn’t find ${m[1]} on this phone.`,chips:OPEN};cfg().rules.push({...blank('sched'),apps:F.apps,all,from:a,to:z});saveAll();
@@ -344,7 +382,7 @@ function voice(raw){const t=nrm(raw).replace(/^(please|can you|could you|hey \w+
   const f0=focusNow();if(f0&&f0.lock)return{say:'A locked focus session is already running.'};
   const isD=/^(distractions|distracting apps)$/.test(m[1]);const r=startFocus({min,until,mode:all&&!isD?'all':'apps',apps:isD?cfg().distract:F.apps,lock:false,fr:'hard',name:all?'':'Block'});if(r.err)return{say:r.err,chips:OPEN};if(cur.p==='blocks')render(false);
   return{say:`${all&&!isD?'Everything except calls and your never-blocked apps':appsTxt(r.f.apps,4)} ${(all&&!isD)||r.f.apps.length!==1?'are':'is'} blocked until ${new Date(r.f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.${F.miss.length?` I couldn’t find ${F.miss.join(', ')}.`:''}`,chips:OPEN}}
- if((m=/^(?:unblock|stop blocking|remove (?:the )?(?:limit|block)s? (?:on|for|from)) (.+)$/.exec(t))){const c=cfg();if(/^(everything|all|all apps)$/.test(m[1])){const f=focusNow();if(f&&f.lock)return{say:'Focus is locked until it ends.'};if(f)endFocus(true);c.rules.forEach(r=>r.on=false);saveAll();return{say:'Everything is unblocked. Your blocks are off; turn them back on in Blocks.',chips:OPEN}}
+ if((m=/^(?:unblock|stop blocking|remove (?:the )?(?:limit|block)s? (?:on|for|from)) (.+)$/.exec(t))){const c=cfg();if(tlNow())return{say:`${tlMsg()}.`,chips:OPEN};if(/^(everything|all|all apps)$/.test(m[1])){const f=focusNow();if(f&&f.lock)return{say:'Focus is locked until it ends.'};if(f)endFocus(true);c.rules.forEach(r=>r.on=false);saveAll();return{say:'Everything is unblocked. Your blocks are off; turn them back on in Blocks.',chips:OPEN}}
   const F=findApps(m[1]);if(!F.apps.length)return{say:`I couldn’t find ${m[1]} on this phone.`};let n=0;
   c.rules=c.rules.filter(r=>{if(r.all||r.kind==='total')return true;const had=r.apps.length;r.apps=r.apps.filter(p=>!F.apps.includes(p));if(r.apps.length<had){n++;r.u=Date.now()}return r.apps.length>0});
   const f=LS('plotline.focus');if(f&&f.until>Date.now()&&!f.all){if(f.lock)return{say:'Focus is locked until it ends, so that stays blocked.'};f.apps=f.apps.filter(p=>!F.apps.includes(p));n++;if(f.apps.length)LS('plotline.focus',f);else endFocus(true)}
@@ -362,7 +400,7 @@ if(typeof setSecs==='function'){const _ss=setSecs;setSecs=function(){const a=_ss
  html:()=>{if(ON())state();return`<section class="panel rv"><h3>Blocks</h3><p class="small muted">Limits, focus sessions and schedules that cover an app with a Plotlines screen when it’s blocked.</p><div class="actions left"><a class="btn pri" href="#/blocks">${ic('shield')}Open Blocks</a></div></section>${needHTML()}${allowHTML()}<section class="panel rv"><h3>Focus habit</h3><p class="small muted">A habit that fills in with your focus minutes each day.</p><div class="actions left"><button class="btn sm" data-act="blkHabit">${ic('habit')}Make a focus habit</button></div></section>`}});return a}}
 /* the rules travel with your other synced settings (Drive); a phone that gets new rules hands them to its blocker */
 if(typeof syncPref==='function')syncPref('blk',()=>S.settings.blk||null,v=>{if(!v)return;S.settings.blk=v;try{push(false)}catch(e){}if(cur.p==='blocks')render(false)});
-window.BLOCKS={voice,push,state,cfg,startFocus,endFocus,focusNow,findApps};
+window.BLOCKS={voice,push,state,cfg,startFocus,endFocus,focusNow,findApps,stricter};
 
 const css=document.createElement('style');css.textContent=`
 .blk-need{padding:16px;margin-bottom:12px}.blk-need h3{margin:0 0 4px}
@@ -373,8 +411,15 @@ const css=document.createElement('style');css.textContent=`
 .blk-fh{display:flex;align-items:center;gap:12px}.blk-fh>div{display:flex;flex-direction:column;gap:2px;min-width:0}.blk-fh b{font-size:17px}.blk-fh small{color:var(--muted);font-size:13px}
 .blk-fi{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;flex:none;color:var(--accent)}.blk-fi .ico{width:21px;height:21px}
 .blk-focus.on{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
-.blk-clock{display:flex;align-items:baseline;gap:10px;margin:16px 0 8px}.blk-clock b{font:800 44px/1 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}.blk-clock small{color:var(--muted)}
-.blk-bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:14px}.blk-bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .6s}
+.blk-focus.on{display:flex;align-items:center;gap:20px}
+.blk-ring{position:relative;width:136px;height:136px;flex:none}.blk-ring svg{width:100%;height:100%;transform:rotate(-90deg)}.blk-ring circle{fill:none;stroke:var(--line);stroke-width:8}.blk-ring #blkRing{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.blk-ring>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.blk-ring b{font:800 27px/1 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}.blk-ring small{color:var(--muted);font-size:12px;margin-top:5px}
+.blk-fx{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.blk-fx>b{font-size:17px}.blk-fx>small{color:var(--muted);font-size:13px}.blk-fx .blk-apps{margin:2px 0 0}.blk-fx .actions{margin:4px 0 2px}
+@media(max-width:460px){.blk-focus.on{flex-direction:column;align-items:stretch;text-align:center}.blk-ring{align-self:center}.blk-fx{align-items:center}.blk-fx .actions{justify-content:center}}
+.blk-newb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:13px;border:1px dashed var(--line);border-radius:16px;background:none;color:var(--accent);font:600 14.5px var(--f-body);cursor:pointer}.blk-newb svg{width:18px;height:18px;flex:none}.blk-newb:hover{border-color:var(--accent)}
+.blk-tl{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-top:14px}.blk-tl>span:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.blk-tl .blk-fi svg{width:22px;height:22px}.blk-tl b{font-size:15px}.blk-tl small{color:var(--muted);font-size:12.5px}.blk-tl.on{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.blk-warn{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,#E5A04B 45%,var(--line));margin:16px 0 4px}.blk-warn .ico{color:#E5A04B;flex:none;margin-top:2px}.blk-warn span{display:flex;flex-direction:column;gap:3px}.blk-warn small{color:var(--muted);font-size:13px;line-height:1.45}
+#sheet .blk-add{grid-template-columns:1fr}#sheet .blk-ab{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}#sheet .blk-ab>span{margin:0}#sheet .blk-ab b{flex:none}#sheet .blk-ab small{flex:1}
 .blk-lk{display:inline-flex;align-items:center;gap:5px}
 .blk-num{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:0 10px 0 4px;background:var(--surface)}.blk-num input{width:58px;min-height:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text);font:500 14px var(--f-body);padding:7px 4px;text-align:right}.blk-num:focus-within{border-color:var(--accent)}.blk-num span{color:var(--muted);font-size:13px}
 .blk-seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--surface-2,var(--surface));border:1px solid var(--line);margin-bottom:8px;max-width:100%}
