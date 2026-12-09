@@ -1,0 +1,5 @@
+<!-- 1.83.3: the Blocks service as it is in the binary manifest (specialUse; was dataSync) -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+<service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.munazzar.plotline.Blocker">
+    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Blocks: while the user has app limits, schedules or a focus session on, checks which app is in front and covers a blocked app with a full-screen block screen. Runs only while a block is on."/>
+</service>

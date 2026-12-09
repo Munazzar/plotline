@@ -147,7 +147,9 @@ public class Blocker extends Service {
         me = this;
         channel(this);
         Notification n = notif(this, "Blocks are on");
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); else startForeground(NID, n);
+        /* 1.83.3: a specialUse service (manifest type + PROPERTY_SPECIAL_USE_FGS_SUBTYPE), not dataSync: Play's policy, and
+           Android 15 stops dataSync services after 6 h a day. Before Android 14 the manifest's type is used as it is. */
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(NID, n);
         ht = new HandlerThread("plotline-blocks");
         ht.start();
         bg = new Handler(ht.getLooper());
