@@ -293,7 +293,7 @@ public class Assist {
 
     /* Blocks (1.71.0, Blocker): blockSet(json) saves the rules and starts or stops the blocker, then returns
        blockState(): {usage, overlay, running, used:{pkg:minutes today}, grants, once, log}. blockApps(): the apps you
-       can open, [{p, l, i: PNG icon base64, cat, sys}]. blockOpen("usage"|"overlay"|"access"|"app"): Android's setting for it. */
+       can open, [{p, l, i: PNG icon base64, cat, sys}]. blockOpen("usage"|"overlay"|"access"|"battery"|"app"): Android's setting for it. */
     @JavascriptInterface
     public String blockSet(String json) { Blocker.set(c, json == null ? "{}" : json); return Blocker.state(c); }
     @JavascriptInterface
@@ -307,6 +307,7 @@ public class Assist {
                 ? new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.getPackageName()))
                 : "app".equals(what) ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.getPackageName()))
                 : "access".equals(what) ? accessIntent(c)
+                : "battery".equals(what) ? new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + c.getPackageName()))
                 : new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);
