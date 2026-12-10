@@ -99,6 +99,8 @@ public class BgAgent extends Service {
     }
 
     @Override public IBinder onBind(Intent i) { return null; }
+    /* Android 15: a dataSync service gets 6 hours in 24; past that Android calls this and it must stop at once */
+    public void onTimeout(int startId, int type) { stopSelf(); }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         channels();

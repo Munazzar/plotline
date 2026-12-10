@@ -124,9 +124,9 @@ function vBlocks(){settle();push(false);state();credit();const c=cfg(),f=focusNo
  return head+needHTML()+focusHTML(f)+rulesHTML(R)+lockHTML()+sectHTML()+allowHTML()+todayHTML()+`<p class="small muted rv me-priv">${ic('lock','ico-s')} Blocks run on your phone from Android’s own usage data. Nothing about the apps you use leaves the phone, except your rules, which sync with your Plotlines data.</p>`}
 function needHTML(){if(!(typeof NATIVE!=="undefined"&&NATIVE))return`<div class="panel rv blk-need"><p class="small">Blocking runs in the Plotlines Android app. Rules you make here sync to your phone and work there.</p></div>`;
  if(!ON())return`<div class="panel rv blk-need"><p class="small">Update the Plotlines app to use Blocks.</p></div>`;
- if(ST.usage&&ST.overlay)return'';
- const row=(ok,t,x,k)=>`<li class="${ok?'ok':''}"><span class="blk-n">${ok?ic('check'):k==='usage'?'1':'2'}</span><div><b>${t}</b><small>${x}</small></div>${ok?'':`<button class="btn sm pri" data-act="blkPerm" data-k="${k}">Allow</button>`}</li>`;
- return`<section class="panel rv blk-need"><h3>Two permissions, once</h3><p class="small muted">Android needs both before Plotlines can block anything.</p><ul class="blk-steps">${row(ST.usage,'Usage access','To see which app is open and count its minutes. The same data Digital Wellbeing uses.','usage')}${row(ST.overlay,'Display over other apps','To cover a blocked app with the Plotlines block screen.','overlay')}</ul></section>`}
+ const bat=ST.battery!==false;if(ST.usage&&ST.overlay&&bat)return'';
+ const row=(ok,t,x,k)=>`<li class="${ok?'ok':''}"><span class="blk-n">${ok?ic('check'):k==='usage'?'1':k==='overlay'?'2':'3'}</span><div><b>${t}</b><small>${x}</small></div>${ok?'':`<button class="btn sm pri" data-act="blkPerm" data-k="${k}">Allow</button>`}</li>`;
+ return`<section class="panel rv blk-need"><h3>${'battery' in ST?'Three':'Two'} permissions, once</h3><p class="small muted">Android needs ${'battery' in ST?'all three':'both'} before Plotlines can block anything.</p><ul class="blk-steps">${row(ST.usage,'Usage access','To see which app is open and count its minutes. The same data Digital Wellbeing uses.','usage')}${row(ST.overlay,'Display over other apps','To cover a blocked app with the Plotlines block screen.','overlay')}${'battery' in ST?row(bat,'Run in the background','So blocks keep working while Plotlines is closed. Android asks to stop optimising its battery use.','battery'):''}</ul></section>`}
 function focusHTML(f){const c=cfg(),d=c.fdef;
  if(f){const left=f.until-Date.now(),tot=f.until-f.start,p=Math.max(0,Math.min(1,1-left/tot));
   return`<section class="panel rv blk-focus on"><div class="blk-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="blkRing" cx="60" cy="60" r="54" stroke-dasharray="${RING.toFixed(1)}" style="stroke-dashoffset:${(RING*p).toFixed(1)}"/></svg><div><b id="blkClock">${clock(left)}</b><small>until ${tm(f.until)}</small></div></div>
@@ -296,7 +296,7 @@ Object.assign(ACT,{
  blkPerm:d=>{try{NA.blockOpen(d.k)}catch(e){}},
  blkFdef:d=>{const f=cfg().fdef;f[d.f]=d.f==='min'?+d.v:d.v;save();render(false)},
  blkStart:()=>{const c=cfg(),d=c.fdef;const r=startFocus({min:d.min,mode:d.mode,lock:d.lock,fr:d.fr});if(r.err)return toast(esc(r.err));render(false);window.scrollTo({top:0,behavior:'smooth'});
-  toast(ON()&&!(ST.usage&&ST.overlay)?'Focus started. Allow the two permissions so it can block':`Focus until ${new Date(r.f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`)},
+  toast(ON()&&!(ST.usage&&ST.overlay&&ST.battery!==false)?'Focus started. Allow the permissions above so it can block':`Focus until ${new Date(r.f.until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`)},
  blkStop:()=>{const f=focusNow();if(!f)return;if(f.lock)return toast('Focus is locked until it ends');askConfirm('Stop focus now?',`You’ve done ${mm((Date.now()-f.start)/60000)}. Those minutes still count.`,'Stop focus',()=>{endFocus(true);closeSheet();render(false);toast('Focus stopped')},false)},
  blkMore:d=>{addFocus(+d.v);render(false);toast(`Focus is ${d.v} minutes longer`)},
  blkNew:d=>edOpen(blank(d.k)),
