@@ -604,7 +604,7 @@ html.qs-on #scrim{z-index:130}html.qs-on #sheet{z-index:131}
 @media (prefers-reduced-motion:reduce){.lv-orb,.lv-orb span,.lv-hor{animation:none!important}}
 html.talk,html.talk body{height:100%;min-height:0;overflow:hidden}
 html.talk body{background:rgba(6,8,22,.34)!important;transition:none}
-html.talk #live{inset:auto 10px calc(10px + var(--sab,0px)) 10px;max-height:calc(100% - 40px - var(--sat,0px));padding:14px 16px 16px;border-radius:32px;background:color-mix(in srgb,var(--bg) 97%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);box-shadow:0 30px 90px -20px rgba(0,0,0,.6),0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent);overflow:hidden;transform:translateY(40px);opacity:0}
+html.talk #live{inset:auto 10px calc(10px + var(--sab,0px)) 10px;max-height:calc(100% - 40px - var(--sat,0px));padding:14px 16px 16px;border-radius:32px;background:color-mix(in srgb,var(--bg) 97%,transparent);-webkit-backdrop-filter:blur(calc(26px * var(--blurk,1))) saturate(1.4);backdrop-filter:blur(calc(26px * var(--blurk,1))) saturate(1.4);box-shadow:0 30px 90px -20px rgba(0,0,0,.6),0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent);overflow:hidden;transform:translateY(40px);opacity:0}
 html.talk #live.on{transform:none;opacity:1}
 html.talk .lv-glow{border-radius:inherit}
 html.talk .lv-mid{flex:none;min-height:0;padding:18px 0 6px}
