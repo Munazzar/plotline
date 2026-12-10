@@ -147,14 +147,16 @@ function rulesHTML(R){
  <button class="blk-newb" data-act="blkAdd">${ic('plus')}<b>New block</b></button></section>`}
 /* the timer lock: a card under the blocks, and a sheet to start or lengthen it */
 function lockHTML(){const c=cfg(),T=tlNow();if(!T&&!c.rules.length&&!sectAny())return'';
- return`<section class="rv"><div class="panel blk-tl${T?' on':''}"><span class="blk-fi">${ic('lock')}</span><span><b>${T?'Blocks locked':'Lock my blocks'}</b><small>${T?`${leftL(T.until-Date.now())} left · until ${whenL(T.until)}`:'For a day or more. Not even the passcode can undo it.'}</small></span><button class="btn sm${T?' ghost':''}" data-act="blkLock">${T?'Lock longer':'Lock'}</button></div></section>`}
-let LK=1;
-function lkHTML(){const T=tlNow(),base=T?T.until:Date.now(),until=base+LK*864e5;
+ return`<section class="rv"><div class="panel blk-tl${T?' on':''}"><span class="blk-fi">${ic('lock')}</span><span><b>${T?'Blocks locked':'Lock my blocks'}</b><small>${T?`${leftL(T.until-Date.now())} left · until ${whenL(T.until)}`:'For hours or days. Not even the passcode can undo it.'}</small></span><button class="btn sm${T?' ghost':''}" data-act="blkLock">${T?'Lock longer':'Lock'}</button></div></section>`}
+/* LK: hours (1.86.0: hours as well as days). LKC: the custom field is the choice; LKU: its unit */
+let LK=24,LKC=false,LKU='d';
+const lkTxt=h=>h%24?`${h} hour${h>1?'s':''}`:h===168?'1 week':h===336?'2 weeks':`${h/24} day${h>24?'s':''}`;
+function lkHTML(){const T=tlNow(),base=T?T.until:Date.now(),until=base+LK*36e5,cv=LKU==='d'?Math.max(1,Math.round(LK/24)):LK;
  return`<div id="blkLk"><div class="data">Blocks</div><h2 style="margin-top:6px">${T?'Lock longer':'Lock your blocks'}</h2>
  <p class="muted">${T?`Locked until ${whenL(T.until)} now. This adds to it.`:'Until the time is up, no block can be turned off, deleted or made weaker, nothing can be added to Never blocked, and Shorts and Reels blocking stays on. Not even the passcode opens it. You can still add blocks and make them stricter.'}</p>
- <div class="field" style="margin-top:16px"><label>${T?'Add':'For'}</label><div class="chips">${[[1,'1 day'],[3,'3 days'],[7,'1 week'],[14,'2 weeks']].map(([v,t])=>`<button class="chip${LK===v?' on':''}" data-act="blkLockD" data-v="${v}">${t}</button>`).join('')}<label class="blk-num"><input type="number" min="1" max="30" inputmode="numeric" data-blklk="1" value="${LK}" aria-label="Days"><span>days</span></label></div></div>
+ <div class="field" style="margin-top:16px"><label>${T?'Add':'For'}</label><div class="chips">${[1,3,12,24,72,168,336].map(v=>`<button class="chip${!LKC&&LK===v?' on':''}" data-act="blkLockD" data-v="${v}">${lkTxt(v)}</button>`).join('')}<span class="blk-num${LKC?' on':''}"><input type="number" min="1" max="${LKU==='d'?30:720}" inputmode="numeric" data-blklk="1" value="${cv}" aria-label="Custom, in ${LKU==='d'?'days':'hours'}"><button type="button" class="blk-u" data-act="blkLockU" aria-label="Switch to ${LKU==='d'?'hours':'days'}">${LKU==='d'?'days':'hours'}</button></span></div></div>
  <div class="blk-warn">${ic('alert','ico-s')}<span><b>This can’t be undone.</b><small>The lock ends ${whenL(until)}, not before. Uninstalling Plotlines is the only way around it: Android always lets you uninstall an app.</small></span></div>
- <div class="actions"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" data-act="blkLockGo">${T?'Add':'Lock for'} ${LK} day${LK>1?'s':''}</button></div></div>`}
+ <div class="actions"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" data-act="blkLockGo">${T?'Add':'Lock for'} ${lkTxt(LK)}</button></div></div>`}
 const lkPaint=()=>{const e=$('#blkLk');if(e)e.outerHTML=lkHTML()};
 /* New block: the three kinds */
 const ADD=()=>`<div class="blk-add"><button class="blk-ab" data-act="blkNew" data-k="limit"><span>${ic('hourglass')}</span><b>App limit</b><small>Minutes a day in chosen apps</small></button><button class="blk-ab" data-act="blkNew" data-k="sched"><span>${ic('cal')}</span><b>Schedule</b><small>Blocked at set times, like bedtime</small></button><button class="blk-ab" data-act="blkNew" data-k="total"><span>${ic('scr')}</span><b>Phone limit</b><small>Total time on your phone a day</small></button></div>`;
@@ -301,9 +303,10 @@ Object.assign(ACT,{
  blkMore:d=>{addFocus(+d.v);render(false);toast(`Focus is ${d.v} minutes longer`)},
  blkNew:d=>edOpen(blank(d.k)),
  blkAdd:()=>openSheet(`<div class="data">Blocks</div><h2 style="margin-top:6px">New block</h2><p class="muted">What kind?</p>${ADD()}<div class="actions"><button class="btn ghost" data-act="close">Cancel</button></div>`),
- blkLock:()=>{LK=1;openSheet(lkHTML())},
- blkLockD:d=>{LK=+d.v;lkPaint()},
- blkLockGo:()=>{const c=cfg(),T=tlNow(),until=(T?T.until:Date.now())+LK*864e5;c.tl={until,at:T?T.at:Date.now(),rules:JSON.parse(JSON.stringify(c.rules)),allow:c.allow.slice(),sect:{...c.sect}};closeSheet();saveAll();push(true);toast(`Blocks locked until ${whenL(until)}`)},
+ blkLock:()=>{LK=24;LKC=false;LKU='d';openSheet(lkHTML())},
+ blkLockD:d=>{LK=+d.v;LKC=false;lkPaint()},
+ blkLockU:()=>{const n=+($('[data-blklk]')||{}).value||1;LKU=LKU==='d'?'h':'d';LK=LKU==='d'?Math.min(30,n)*24:Math.min(720,n);LKC=true;lkPaint();const i=$('[data-blklk]');if(i)i.focus()},
+ blkLockGo:()=>{const c=cfg(),T=tlNow(),until=(T?T.until:Date.now())+LK*36e5;c.tl={until,at:T?T.at:Date.now(),rules:JSON.parse(JSON.stringify(c.rules)),allow:c.allow.slice(),sect:{...c.sect}};closeSheet();saveAll();push(true);toast(`Blocks locked until ${whenL(until)}`)},
  blkEdit:d=>{const r=cfg().rules.find(x=>x.id===d.id);if(r)edOpen(r)},
  blkEd:d=>{const r=ED.r;if(d.f==='all')r.all=d.v==='1';else r[d.f]=isNaN(+d.v)?d.v:+d.v;edPaint()},
  blkWin:d=>{ED.r.from=d.a;ED.r.to=d.z;edPaint()},
@@ -334,10 +337,10 @@ function setSheet(){const c=cfg();openSheet(`<div class="data">Blocks</div><h2 s
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset)return;
  if(t.dataset.blkon){const r=cfg().rules.find(x=>x.id===t.dataset.blkon);if(!r)return;if(!t.checked&&tlNow()){t.checked=true;return toast(tlMsg())}r.on=t.checked;r.u=Date.now();saveAll();toast(`${esc(title(r))} ${r.on?'on':'off'}`);return}
  if(t.dataset.blksect){sectSet(t.dataset.blksect,t.checked,t);return}
- if(t.dataset.blklk){LK=Math.max(1,Math.min(30,Math.round(+t.value||1)));lkPaint();return}
+ if(t.dataset.blklk){const n=Math.max(1,Math.min(LKU==='d'?30:720,Math.round(+t.value||1)));LK=LKU==='d'?n*24:n;LKC=true;lkPaint();return}
  if(t.dataset.blkf){const f=cfg().fdef;if(t.dataset.blkf==='lock')f.lock=t.checked;else{const v=Math.max(1,Math.min(720,Math.round(+t.value||25)));f.min=v}save();render(false);return}
  if(t.dataset.blke&&ED){const k=t.dataset.blke;if(k==='min'){const v=Math.max(1,Math.min(1440,Math.round(+t.value||0)));ED.r.min=v}else ED.r[k]=t.value;if(k!=='name')edPaint();else{const b=$('#blkEdit .btn.pri');if(b)b.disabled=!edOk()}}});
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.blke==='name'&&ED)ED.r.name=t.value});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.blklk){const w=t.closest('#blkLk');if(w){w.querySelectorAll('.chip.on').forEach(c=>c.classList.remove('on'));t.parentNode.classList.add('on');const n=Math.max(1,Math.min(LKU==='d'?30:720,Math.round(+t.value||0)));if(+t.value>0){LK=LKU==='d'?n*24:n;LKC=true;const T=tlNow(),b=w.querySelector('.btn.pri'),m=w.querySelector('.blk-warn small');if(b)b.textContent=(T?'Add ':'Lock for ')+lkTxt(LK);if(m)m.textContent=m.textContent.replace(/ends .*?, not before/,'ends '+whenL((T?T.until:Date.now())+LK*36e5)+', not before')}}}if(t.dataset&&t.dataset.blke==='name'&&ED)ED.r.name=t.value});
 
 VIEWS.blocks=()=>{setTimeout(()=>{if(focusNow())tickStart()},0);return vBlocks()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;settle();push(true);credit();if(cur.p==='blocks')render(false)});
@@ -421,7 +424,7 @@ const css=document.createElement('style');css.textContent=`
 .blk-warn{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,#E5A04B 45%,var(--line));margin:16px 0 4px}.blk-warn .ico{color:#E5A04B;flex:none;margin-top:2px}.blk-warn span{display:flex;flex-direction:column;gap:3px}.blk-warn small{color:var(--muted);font-size:13px;line-height:1.45}
 #sheet .blk-add{grid-template-columns:1fr}#sheet .blk-ab{flex-direction:row;align-items:center;gap:12px;padding:12px 14px}#sheet .blk-ab>span{margin:0}#sheet .blk-ab b{flex:none}#sheet .blk-ab small{flex:1}
 .blk-lk{display:inline-flex;align-items:center;gap:5px}
-.blk-num{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:0 10px 0 4px;background:var(--surface)}.blk-num input{width:58px;min-height:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text);font:500 14px var(--f-body);padding:7px 4px;text-align:right}.blk-num:focus-within{border-color:var(--accent)}.blk-num span{color:var(--muted);font-size:13px}
+.blk-num{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:0 10px 0 4px;background:var(--surface)}.blk-num input{width:58px;min-height:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--text);font:500 14px var(--f-body);padding:7px 4px;text-align:right}.blk-num:focus-within{border-color:var(--accent)}.blk-num.on input,#blkLk .blk-num input{text-align:center;width:46px}.blk-num.on{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}.blk-u{border:0;background:none;color:var(--muted);font:500 13px var(--f-body);padding:6px 4px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.blk-num span{color:var(--muted);font-size:13px}
 .blk-seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--surface-2,var(--surface));border:1px solid var(--line);margin-bottom:8px;max-width:100%}
 .blk-seg button{border:0;background:none;color:var(--muted);font:600 13.5px var(--f-body);padding:7px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}.blk-seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .blk-apps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.blk-apps .btn{margin-left:4px}
