@@ -107,6 +107,13 @@ public class Blocker extends Service {
     }
 
     static boolean overlayOk(Context c) { return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c); }
+    /* Android 15 (targetSdk 35): "display over other apps" no longer lets the service start while Plotlines is in the
+       background (a synced rule, the 15-minute tick after Android stopped it). Being left out of battery optimisation
+       still does, so Blocks asks for it on Android 15 and later. */
+    static boolean batteryOk(Context c) {
+        if (Build.VERSION.SDK_INT < 35) return true;
+        try { return ((android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName()); } catch (Exception e) { return true; }
+    }
     static boolean ready(Context c) { return UsageHours.allowed(c) && overlayOk(c); }
 
     /* start or stop the service to match the rules and the permissions */
@@ -522,7 +529,7 @@ public class Blocker extends Service {
         JSONObject o = new JSONObject();
         try {
             long now = System.currentTimeMillis();
-            o.put("usage", UsageHours.allowed(c)); o.put("overlay", overlayOk(c)); o.put("running", me != null); o.put("now", now);
+            o.put("usage", UsageHours.allowed(c)); o.put("overlay", overlayOk(c)); if (Build.VERSION.SDK_INT >= 35) o.put("battery", batteryOk(c)); o.put("running", me != null); o.put("now", now);
             o.put("access", ReelGuard.enabled(c)); o.put("guard", ReelGuard.running()); o.put("sectn", obj(c, "sectn"));
             JSONObject u = new JSONObject();
             if (UsageHours.allowed(c)) {

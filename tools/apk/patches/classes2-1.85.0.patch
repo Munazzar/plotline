@@ -1,0 +1,107 @@
+diff -ru --strip-trailing-cr c2.orig/com/munazzar/plotline/LiveShare.smali c2/com/munazzar/plotline/LiveShare.smali
+--- c2.orig/com/munazzar/plotline/LiveShare.smali	2026-12-09 16:33:20.300875500 -0600
++++ c2/com/munazzar/plotline/LiveShare.smali	2026-12-09 16:33:39.132393400 -0600
+@@ -126,6 +126,8 @@
+     .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+ 
+     :catch_0
++    invoke-static {p0}, Lcom/munazzar/plotline/LiveCycle;->later(Landroid/content/Context;)V
++
+     :cond_1
+     :goto_0
+     return-void
+@@ -873,59 +875,12 @@
+ .end method
+ 
+ .method static wanted(Landroid/content/Context;)Z
+-    .locals 1
+-
+-    .line 35
+-    invoke-static {p0}, Lcom/munazzar/plotline/ShareCheck;->cfg(Landroid/content/Context;)Lorg/json/JSONObject;
+-
+-    move-result-object v0
+-
+-    invoke-static {p0}, Lcom/munazzar/plotline/LiveShare;->on(Landroid/content/Context;)Z
+-
+-    move-result p0
+-
+-    if-eqz p0, :cond_0
+-
+-    const-string p0, "on"
+-
+-    invoke-virtual {v0, p0}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;)Z
+-
+-    move-result p0
+-
+-    if-eqz p0, :cond_0
+-
+-    const-string p0, "rt"
+-
+-    invoke-virtual {v0, p0}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+-
+-    move-result-object p0
+-
+-    invoke-virtual {p0}, Ljava/lang/String;->length()I
+-
+-    move-result p0
+-
+-    if-lez p0, :cond_0
+-
+-    const-string p0, "email"
+-
+-    invoke-virtual {v0, p0}, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+-
+-    move-result-object p0
++    .locals 0
+ 
+-    invoke-virtual {p0}, Ljava/lang/String;->length()I
++    invoke-static {p0}, Lcom/munazzar/plotline/LiveCycle;->wanted(Landroid/content/Context;)Z
+ 
+     move-result p0
+ 
+-    if-lez p0, :cond_0
+-
+-    const/4 p0, 0x1
+-
+-    goto :goto_0
+-
+-    :cond_0
+-    const/4 p0, 0x0
+-
+-    :goto_0
+     return p0
+ .end method
+ 
+@@ -1087,6 +1042,8 @@
+     .line 58
+     :catch_1
+     :goto_0
++    invoke-static {p0}, Lcom/munazzar/plotline/LiveCycle;->started(Landroid/app/Service;)V
++
+     sget-boolean p1, Lcom/munazzar/plotline/LiveShare;->run:Z
+ 
+     if-eqz p1, :cond_0
+@@ -1150,3 +1107,11 @@
+ 
+     return p3
+ .end method
++
++.method public onTimeout(II)V
++    .locals 0
++
++    invoke-static {p0}, Lcom/munazzar/plotline/LiveCycle;->timeout(Landroid/app/Service;)V
++
++    return-void
++.end method
+diff -ru --strip-trailing-cr c2.orig/com/munazzar/plotline/ShareCheck.smali c2/com/munazzar/plotline/ShareCheck.smali
+--- c2.orig/com/munazzar/plotline/ShareCheck.smali	2026-12-09 16:33:20.302876800 -0600
++++ c2/com/munazzar/plotline/ShareCheck.smali	2026-12-09 16:33:39.137394900 -0600
+@@ -4308,6 +4308,8 @@
+ .method public onReceive(Landroid/content/Context;Landroid/content/Intent;)V
+     .locals 2
+ 
++    invoke-static {p1}, Lcom/munazzar/plotline/LiveShare;->start(Landroid/content/Context;)V
++
+     .line 86
+     invoke-virtual {p0}, Lcom/munazzar/plotline/ShareCheck;->goAsync()Landroid/content/BroadcastReceiver$PendingResult;
+ 

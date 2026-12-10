@@ -1,7 +1,7 @@
 #!/bin/bash
 # Blocks (1.71.0) on the emulator: real app launches with the block screen over them.
 #   tools/android-test/blocks-test.sh [apk]     (fresh install unless SKIP_INSTALL=1)
-# Checks: the page and its permission card, the app list with icons, focus over Chrome, Close and Back, a schedule
+# Checks: the page and its permission card (three steps on Android 15), the app list with icons, focus over Chrome, Close and Back, a schedule
 # with "type a sentence" (typed with the keyboard) that opens the app for 1 minute and blocks it again, a 1-minute
 # daily limit counted from real use, a phone limit, never-blocked apps, a rule turned off, the service coming back
 # from the 15-minute tick after it is stopped, the notification, and the log the page reads.
@@ -28,13 +28,16 @@ forward_devtools
 J '(()=>{S.settings.name="Sam";S.settings.ins={...(S.settings.ins||{}),engine:"copy"};save();closeSheet();localStorage.removeItem("plotline.focus");return 1})()' >/dev/null
 
 # 1. the page before access
-adb shell appops set $PKG GET_USAGE_STATS default; adb shell appops set $PKG SYSTEM_ALERT_WINDOW default
+adb shell appops set $PKG GET_USAGE_STATS default; adb shell appops set $PKG SYSTEM_ALERT_WINDOW default; adb shell dumpsys deviceidle whitelist -$PKG >/dev/null 2>&1
 J 'go("blocks"),1' >/dev/null; sleep 3
 t=$(J 'document.querySelector("#view").innerText')
-echo "$t" | grep -q "Two permissions" && ok "permission card shows" || bug "permission card missing: $(echo "$t" | head -c 200)"
+echo "$t" | grep -qE "(Two|Three) permissions" && ok "permission card shows" || bug "permission card missing: $(echo "$t" | head -c 200)"
 echo "$t" | grep -q "Blocking runs in the Plotlines Android app" && bug "Android shows the web-only note"
 shot blk-01-page >/dev/null
+# Android 15: a third step, Run in the background (battery optimisation off), so the service can start with Plotlines closed
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35 ]; then echo "$t" | grep -q "Run in the background" && ok "Android 15: Run in the background step shows" || bug "Android 15: no Run in the background step"; fi
 adb shell appops set $PKG GET_USAGE_STATS allow; adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow; sleep 1
+adb shell dumpsys deviceidle whitelist +$PKG >/dev/null
 J 'render(false),1' >/dev/null; sleep 1.5
 J 'document.querySelector("#view").innerText' | grep -q "Two permissions" && bug "permission card still there after access" || ok "permission card gone"
 n=$(J 'JSON.parse(PlotlineAssist.blockApps()).filter(a=>a.i).length'); [ "${n:-0}" -ge 5 ] && ok "$n apps with icons" || bug "app list: $n with icons"
