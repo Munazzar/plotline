@@ -2380,7 +2380,7 @@ html.stu-on #vin>.ph>.ph-r{align-self:center}
 .hft-s{display:flex;gap:2px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 8px;padding:0 8px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
 .hft-s::-webkit-scrollbar{display:none}.hft-s .hft-b{flex:0 0 calc((100% - 8px)/4.6);scroll-snap-align:start}.hft-s .hft-b:last-child{margin-right:18px}
 .hft-b{display:grid;justify-items:center;gap:6px;padding:4px 0;min-width:0;border:0;background:none;color:var(--text);font:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.hft-i{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:var(--accent);transition:transform .25s var(--spring)}.hft-i svg{width:22px;height:22px}
+.hft-i{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);transition:transform .25s var(--spring)}.hft-i svg{width:22px;height:22px}
 .hft-b:active .hft-i{transform:scale(.9)}.hft-b b{font:600 11.5px/1.15 var(--f-body);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header+.hft{margin-top:-14px}.hft+.hmq{margin-top:0}
 .hmq{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 16px;padding:2px 16px 4px;scrollbar-width:none}
@@ -3484,11 +3484,19 @@ html.sm-on .tabbar{display:none}
 @keyframes smIn{from{transform:translateY(120%);opacity:0}}
 </style>
 <link rel="stylesheet" href="polish.css">
+<script>/* 1.86.0: the last look (theme, mode, wallpaper), before the first paint */try{const b=JSON.parse(localStorage.getItem('plotline.boot')||'null'),r=document.documentElement;if(b){for(const k in b.a)if(k!=='busy')r.dataset[k]=b.a[k];if(b.s)r.setAttribute('style',b.s)}}catch(e){}</script>
+<style>/* 1.86.0: a placeholder in the page itself, shown until the first page is drawn (it replaces #view) */
+.boot{display:flex;flex-direction:column;gap:14px;padding:calc(18px + var(--sat,env(safe-area-inset-top))) 16px 0;max-width:760px;margin:0 auto}
+.boot i{display:block;border-radius:24px;background:color-mix(in srgb,var(--text) 7%,transparent);animation:bootP 1.1s ease-in-out infinite alternate}
+.boot .b1{height:14px;width:46%;border-radius:7px}.boot .b2{height:38px;width:68%;border-radius:12px;margin-bottom:10px}.boot .b3{height:64px}.boot .b4{height:280px}.boot .b5{height:150px}
+#tabbar:empty{box-sizing:border-box;height:69px}
+@keyframes bootP{from{opacity:.55}to{opacity:1}}@media (prefers-reduced-motion:reduce){.boot i{animation:none}}
+</style>
 </head>
 <body>
 <div id="app">
   <nav class="rail" id="rail" aria-label="Main"></nav>
-  <main id="view"></main>
+  <main id="view"><div class="boot" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="b5"></i></div></main>
   <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
 </div>
 <div class="scrim" id="scrim"></div>
@@ -3614,7 +3622,7 @@ const LOGO=`<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width
 const DB=window.PLOT_DEMO?(()=>{const M=new Map(),cp=v=>v===undefined?v:structuredClone(v);return{open:async()=>null,get:async k=>cp(M.get(k)),set:async(k,v)=>{M.set(k,cp(v))}}})():{_p:null,open(){return this._p||(this._p=new Promise((res,rej)=>{try{const r=indexedDB.open('waypoints',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))},
  async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
  async set(k,v){if(k==='state'&&v===S&&stOther())await stPull();const db=await this.open();return new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>{if(k==='state')try{localStorage.setItem('plotline.stAt',JSON.stringify({id:ME,t:Date.now()}))}catch(e){}res()};tx.onerror=()=>rej(tx.error)})}};
-const APP_VER='1.85.1';
+const APP_VER='1.86.0';
 const CLRN={health:'Mint',career:'Blue',family:'Coral',faith:'Gold',finance:'Lime',learning:'Violet',personal:'Pink'};
 function colorRow(k,o){return`<div class="clr-row" role="radiogroup" aria-label="Card colour"><span class="data">Card colour</span><div>${['',...AREA_IDS].map(c=>`<button class="clr${(o.color||'')===c?' on':''}" role="radio" aria-checked="${(o.color||'')===c}" data-act="setColor" data-k="${k}" data-id="${o.id}" data-v="${c}" style="--sw:var(--c-${c||areaOf(o.area).k})" aria-label="${c?CLRN[c]:'Same as its life area'}" title="${c?CLRN[c]:'Same as its life area'}">${c?'':'A'}</button>`).join('')}</div></div>`}
 const DEF_SET={name:'',theme:'halo',matchSystem:false,motion:'full',onboarded:false,pinHash:'',timer:null,areaPos:{},mapSpace:1,jSteps:false,cards:'solid',layout:{goals:'grid',journal:'h',goal:'cards',cal:'month'},cardBg:'plain',cardImg:'',halo:'high',haloBright:false,haloPulse:false};
@@ -3933,7 +3941,7 @@ function calMonth(){const n=dnum(CAL.d),[f,l]=monthOf(n),a=f-dUTC(f).getUTCDay()
  let h=`<div class="cal-dow">${DAYS.map(x=>`<span>${x}</span>`).join('')}</div><div class="cal-m" style="--rows:${(b-a+1)/7}">`;
  for(let k=a;k<=b;k++){const it=M[k]||[],ds=fromN(k),dd=dUTC(k),r=k<=tn?dayRatio(ds):{due:0,dn:0},tg=it.filter(x=>x.k==='target'),pl=it.filter(x=>x.k!=='target'),todo=pl.filter(x=>x.k!=='rep');
   const hb=r.due?`<span class="cd-hb${r.dn>=r.due?' full':''}" title="Habits ${r.dn} of ${r.due}"><i style="width:${Math.round(r.dn/r.due*100)}%"></i></span>`:'';
-  h+=`<button class="cd${k<f||k>l?' out':''}${k===tn?' now':''}${k===n?' pk':''}${k<tn&&todo.some(x=>!x.done)?' late':''}" data-act="calPick" data-d="${ds}" aria-label="${dd.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'})}${it.length?', '+it.length+' planned':''}${r.due?`, habits ${r.dn} of ${r.due}`:''}"><span class="cd-top"><span class="cd-n">${dd.getUTCDate()}</span>${mood[k]?`<span class="cd-mo">${mood[k][0]}</span>`:''}${tg.length?`<span class="cd-tg" style="--c:${colOf(tg[0].g)}">⚑</span>`:''}</span><span class="cd-chips">${pl.slice(0,2).map(x=>`<em ${calOpen(x)} style="--c:${colOf(x.g)}"${x.done?' class="d"':''}>${esc(x.t)}</em>`).join('')}${pl.length>2?`<em class="more">+${pl.length-2} more</em>`:''}</span>${hb}${calAct(ds)}</button>`}
+  h+=`<button class="cd${k<f||k>l?' out':''}${k===tn?' now':''}${k===n?' pk':''}${k<tn&&todo.some(x=>!x.done)?' late':''}" data-act="calPick" data-d="${ds}" aria-label="${dd.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',timeZone:'UTC'})}${it.length?', '+it.length+' planned':''}${r.due?`, habits ${r.dn} of ${r.due}`:''}"><span class="cd-top"><span class="cd-n">${dd.getUTCDate()}</span>${mood[k]?`<span class="cd-mo">${mood[k][0]}</span>`:''}${tg.length?`<span class="cd-tg" style="--c:${colOf(tg[0].g)}">⚑</span>`:''}</span><span class="cd-chips">${pl.slice(0,2).map(x=>`<em ${calOpen(x)} style="--c:${colOf(x.g)}"${x.done?' class="d"':''}>${esc(x.t)}</em>`).join('')}${pl.length>2?`<em class="more" aria-label="${pl.length-2} more">+${pl.length-2}<span class="cd-mw"> more</span></em>`:''}</span>${hb}${calAct(ds)}</button>`}
  return h+'</div>'+calPeek()}
 /* the picked day, right under the month: what's planned (tick it off) and which habits were done */
 function calPeek(){const ds=CAL.d,k=dnum(ds),tn=dnum(ymd()),it=calItems(k,k)[k]||[],hs=S.habits.filter(h=>h.kind!=='quit'&&h.status!=='archived'&&hDue(h,ds)),r=dayRatio(ds),dd=dUTC(k);
@@ -4158,7 +4166,7 @@ function laneHTML(g,x0,ppd,open,W,i=0,single=false){const sp=gSpan(g),p=prog(g),
 let ROAD_CH=false;
 function roadHTML(goals,ppd,openAll,single=false){const tn=dnum(ymd());let x0=tn-14,x1=tn+60;goals.forEach(g=>{const sp=gSpan(g);x0=Math.min(x0,sp.s-7);x1=Math.max(x1,sp.e+24)});
  const d0=dUTC(x0);x0=Math.round(Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth(),1)/864e5);const W=Math.round((x1-x0)*ppd);
- let ticks='',d=dUTC(x0);for(let k=0;k<400;k++){const n=Math.round(d.getTime()/864e5);if(n>x1)break;const m=d.getUTCMonth();if(ppd>=2.5||m%3===0||k===0)ticks+=`<span class="fl-tk ${m===0?'yr':''}" style="left:${(n-x0)*ppd}px">${d.toLocaleDateString(undefined,{month:'short',timeZone:'UTC'})}${m===0||k===0?' '+d.getUTCFullYear():''}</span>`;d=new Date(Date.UTC(d.getUTCFullYear(),m+1,1))}
+ let ticks='',d=dUTC(x0);for(let k=0;k<400;k++){const n=Math.round(d.getTime()/864e5);if(n>x1)break;const m=d.getUTCMonth();const lb=d.toLocaleDateString(undefined,{month:'short',timeZone:'UTC'})+(m===0||k===0?' 0000':''),tx=(n-x0)*ppd,nx=(tn-x0)*ppd;/* 1.86.0: no month label under the NOW bubble */if((ppd>=2.5||m%3===0||k===0)&&!(tx<nx+30&&tx+lb.length*7.5+14>nx-30))ticks+=`<span class="fl-tk ${m===0?'yr':''}" style="left:${(n-x0)*ppd}px">${d.toLocaleDateString(undefined,{month:'short',timeZone:'UTC'})}${m===0||k===0?' '+d.getUTCFullYear():''}</span>`;d=new Date(Date.UTC(d.getUTCFullYear(),m+1,1))}
  if(ppd>=14)for(let n=x0;n<=x1;n++){const dd=dUTC(n);if(dd.getUTCDay()===1&&dd.getUTCDate()>4)ticks+=`<span class="fl-tk wk" style="left:${(n-x0)*ppd}px">${dd.getUTCDate()}</span>`}
  return{html:`<div class="road-in" style="width:${W}px"><div class="fl-ax">${ticks}</div>${ROAD_CH?chapBandsRoad(x0,ppd,W):''}${goals.map((g,i)=>laneHTML(g,x0,ppd,openAll||RD.open.has(g.id),W,i,single)).join('')}<div class="today-line" style="left:calc(var(--gutter) + ${(tn-x0)*ppd}px)"><span>NOW</span></div></div>`,todayX:(tn-x0)*ppd,firstX:goals.length?(gSpan(goals[0]).s-x0)*ppd:0}}
 function vRoad(){const gs=S.goals.filter(g=>RD.show==='all'||g.status==='active').sort((a,b)=>(gSpan(a).s-gSpan(b).s)||(a.priority-b.priority));
@@ -4716,7 +4724,7 @@ const ACT={navBack:()=>{if(!navBack())go("today")},
  jSteps:d=>{S.settings.jSteps=d.v==='1';save();render(false)},
  jFilt:d=>{S.settings.jFilter=d.v;save();render(false)},
  viewEntry:d=>{const e=S.entries.find(x=>x.id===d.id);if(!e)return;const g=G(e.goalId),h=entryHabit(e),dt=new Date(e.t),kind=JK[e.type]||'Moment',s=e.sid&&g&&g.steps.find(x=>x.id===e.sid);const title=e.title||(e.type==='note'?trunc((e.text||'').split('\n')[0],80):e.text)||kind;
-  openSheet(`${e.img?`<img class="jv-img" src="${e.img}" alt="">`:''}<div class="data">${esc(kind)} · ${dt.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · ${dt.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</div><h2 style="margin-top:8px">${esc(title)}</h2>${e.type==='note'&&(e.html||e.text)?`${e.mood?`<div class="jv-mood">${e.mood} ${esc((MOODS.find(m=>m[0]===e.mood)||[])[1]||'')}</div>`:''}<div class="jv-t rich">${richOf(e)}</div>`:''}
+  openSheet(`${e.img?`<img loading="lazy" decoding="async" class="jv-img" src="${e.img}" alt="">`:''}<div class="data">${esc(kind)} · ${dt.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · ${dt.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</div><h2 style="margin-top:8px">${esc(title)}</h2>${e.type==='note'&&(e.html||e.text)?`${e.mood?`<div class="jv-mood">${e.mood} ${esc((MOODS.find(m=>m[0]===e.mood)||[])[1]||'')}</div>`:''}<div class="jv-t rich">${richOf(e)}</div>`:''}
   ${g?`<div class="jv-link" style="${cvar(g)}"><div class="data">${e.type==='goal-new'||e.type==='goal-done'?'The goal':'Part of'}</div><div class="t">${esc(g.title)}</div><div class="pbar"><i style="width:${pct(g)}%"></i></div><div class="data">${g.status==='done'?'Achieved':pct(g)+'% · '+(nextStep(g)?'next: '+esc(trunc(nextStep(g).title,50)):'no open steps')}</div>${s?`<div class="data" style="margin-top:6px">Step: ${esc(s.title)} · ${s.done?'done':'open'}</div>`:''}</div>`:''}
   ${h?`<div class="jv-link" style="${cvar(h)}"><div class="data">Habit</div><div class="t">${esc(hIcon(h))} ${esc(h.title)}</div><div class="data">${h.kind==='quit'?qDays(h)+' days free now':hStreak(h)+(h.freq==='times'?'-week':'-day')+' streak now'}</div></div>`:''}
   <div class="actions"><button class="btn ghost" data-act="thrFrom" data-k="entry" data-id="${e.id}">${ic('thread')}Thread</button>${e.type==='note'?`<button class="btn ghost" data-act="editEntry" data-id="${e.id}">${ic('edit')}Edit</button>`:''}<button class="btn" data-act="close">Close</button>${g?`<button class="btn pri" data-act="jGo" data-to="goal/${g.id}">Open goal</button>`:''}${h?`<button class="btn pri" data-act="jGo" data-to="habit/${h.id}">Open habit</button>`:''}</div>`)},
@@ -5354,10 +5362,10 @@ function htmlText(h){const d=document.createElement('div');d.innerHTML=String(h|
 /* sketches and handwriting (1.36, ink.js): an entry keeps them in e.sk = {id: {w,h,pp,bg,s:strokes,img,ph?}} and its
    text holds <img data-sk="id">; the picture is filled in only when shown, so the text stays small and searchable */
 const SKID=/^[a-z0-9]{4,24}$/i;let SKC={};
-const skHydrate=(h,sk)=>String(h||'').replace(/<img data-sk="([a-z0-9]{4,24})">/gi,(m,id)=>{const x=sk&&sk[id];return x&&x.img?`<img data-sk="${id}" class="sk-img" src="${x.img}" alt="${x.s&&x.s.length?'Sketch':'Photo'}" draggable="false">`:''});
+const skHydrate=(h,sk)=>String(h||'').replace(/<img data-sk="([a-z0-9]{4,24})">/gi,(m,id)=>{const x=sk&&sk[id];return x&&x.img?`<img loading="lazy" decoding="async" data-sk="${id}" class="sk-img" src="${x.img}" alt="${x.s&&x.s.length?'Sketch':'Photo'}" draggable="false">`:''});
 function skKeep(html){const o={};String(html||'').replace(/data-sk="([a-z0-9]{4,24})"/gi,(m,id)=>{if(SKC[id])o[id]=SKC[id]});return Object.keys(o).length?o:null}
 const skCover=e=>{if(!e||!e.sk)return'';const m=/data-sk="([a-z0-9]{4,24})"/i.exec(e.html||''),x=m&&e.sk[m[1]];return x&&x.img||''};
-const skStrip=L=>L&&L.length?`<div class="sk-strip">${L.map(x=>`<img class="sk-img" src="${x.img}" alt="${x.s&&x.s.length?'Sketch':'Photo'}" loading="lazy" draggable="false">`).join('')}</div>`:'';
+const skStrip=L=>L&&L.length?`<div class="sk-strip">${L.map(x=>`<img loading="lazy" decoding="async" class="sk-img" src="${x.img}" alt="${x.s&&x.s.length?'Sketch':'Photo'}" draggable="false">`).join('')}</div>`:'';
 const richOf=e=>e.html?skHydrate(cleanHTML(e.html),e.sk):esc(e.text||'').replace(/\n/g,'<br>');
 let WR=null,WRT=0;
 /* the writer's top row covers what scrolls under the status bar once the page has moved (not at rest, where the handle shows) */
@@ -5433,7 +5441,9 @@ const SEGP={};
 function placeSegs(){document.querySelectorAll('.seg-c[data-seg]').forEach(c=>{const pill=c.querySelector('.pill'),on=c.querySelector('button.on');if(!pill||!on)return;const k=c.dataset.seg,to={x:on.offsetLeft,w:on.offsetWidth};const from=SEGP[k];const set=v=>{pill.style.width=v.w+'px';pill.style.transform=`translateX(${v.x}px)`};pill.style.transition='none';set(from||to);pill.offsetWidth;pill.style.transition='';set(to);SEGP[k]=to})}
 function applyTheme(animate){const st=S.settings;let t=THEME_IDS.includes(st.theme)?st.theme:'night';if(st.matchSystem&&matchMedia('(prefers-color-scheme: light)').matches&&!isLightTheme(t))t=t==='halo'?'halolight':'daylight';const r=document.documentElement;applyFonts();
  const doit=()=>{r.dataset.theme=t;r.dataset.mode=isLightTheme(t)?'light':'dark';r.dataset.cards=CARD_IDS.includes(st.cards)?st.cards:'solid';const bg=(st.cardBg==='image'&&!st.cardImg)?'plain':(BGS.some(b=>b[0]===st.cardBg)?st.cardBg:'plain');r.dataset.bg=bg;if(st.cardImg)r.style.setProperty('--gimg',IMGOV(st.cardImg));else r.style.removeProperty('--gimg');r.dataset.haloBright=st.haloBright?'on':'off';r.dataset.haloPulse=st.haloPulse?'on':'off';r.dataset.motion=st.motion==='reduced'?'reduced':'full'};if(animate&&document.startViewTransition&&!reduced())vtQuiet(document.startViewTransition(doit));else doit();
- setTimeout(()=>{const bg=getComputedStyle(r).getPropertyValue('--bg').trim();document.querySelector('meta[name=theme-color]').content=bg;if(NATIVE)try{NATIVE.setBars(bg,isLightTheme(t))}catch(e){}},60)}
+ setTimeout(()=>{const bg=getComputedStyle(r).getPropertyValue('--bg').trim();document.querySelector('meta[name=theme-color]').content=bg;if(NATIVE)try{NATIVE.setBars(bg,isLightTheme(t))}catch(e){}
+  /* 1.86.0: remembered so the next start paints its placeholder in this look before any code runs */
+  try{const st2=r.getAttribute('style')||'';localStorage.setItem('plotline.boot',JSON.stringify({a:{...r.dataset},s:st2.length<4000?st2:''}))}catch(e){}},60)}
 let IO;
 function reveal(anim){const els=[...document.querySelectorAll('#view .rv:not(.in)')];if(!anim||reduced()||!('IntersectionObserver'in window)){els.forEach(e=>e.classList.add('in'));return}
  IO&&IO.disconnect();IO=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const el=en.target;el.classList.add('in');IO.unobserve(el);setTimeout(()=>{el.style.transitionDelay=''},1200)}}),{rootMargin:'120px 0px 120px 0px'});
@@ -5612,9 +5622,9 @@ function seedDemo0(){const day=864e5;const mk=(o,done,ago)=>{const g=newGoal(o);
  /* 1.9.0: notification replies no longer go to the journal; tidy away the ones earlier versions made (synced devices drop them too) */
  if(!S.settings.replyClean){S.dead=S.dead||{};S.entries=S.entries.filter(e=>{const r=e.type==='note'&&/^Reply to “/.test(e.title||'')&&!e.html&&!e.img&&!e.mood;if(r){S.dead[e.id]=Date.now();DIRTY=true}return!r});S.settings.replyClean=1;save()}
  primeSig();S_OK();
- applyTheme();buildChrome();applyFocus(false);syncNative();pushWidget();scopeSync();fbNative();if(lockActive())showLock();try{if(NATIVE&&NATIVE.setSecure&&lockSet().on&&lockSet().secure)NATIVE.setSecure(true)}catch(e){}if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));BOOTED=true;if(typeof landHere==='function')landHere();route();reveal(false);/* the first page is there at once, no fade-in */if(!TALK&&S.settings.onboarded&&S.settings.tourOffered&&!S.settings.setupDone&&!navigator.webdriver)setTimeout(()=>{if(!LOCKED&&!$('#sheet').classList.contains('on'))setupFlow()},1800);applyWidgetQueue();if(TALK)talkBoot();else if(!S.settings.onboarded)welcome();else if(!S.settings.tourOffered&&!S.settings.pinHash)setTimeout(tourPrompt,1400);buildTimer();tick();setInterval(tick,20000);setInterval(paintTimer,1000);
+ applyTheme();buildChrome();applyFocus(false);scopeSync();if(lockActive())showLock();/* 1.86.0: the first page first; reminders, the widget and sharing settings go to Android right after it is drawn */requestAnimationFrame(()=>setTimeout(()=>{syncNative();pushWidget();fbNative()},0));try{if(NATIVE&&NATIVE.setSecure&&lockSet().on&&lockSet().secure)NATIVE.setSecure(true)}catch(e){}if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));BOOTED=true;if(typeof landHere==='function')landHere();route();reveal(false);/* the first page is there at once, no fade-in */if(!TALK&&S.settings.onboarded&&S.settings.tourOffered&&!S.settings.setupDone&&!navigator.webdriver)setTimeout(()=>{if(!LOCKED&&!$('#sheet').classList.contains('on'))setupFlow()},1800);applyWidgetQueue();if(TALK)talkBoot();else if(!S.settings.onboarded)welcome();else if(!S.settings.tourOffered&&!S.settings.pinHash)setTimeout(tourPrompt,1400);buildTimer();tick();setInterval(tick,20000);setInterval(paintTimer,1000);
  try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(S.settings.matchSystem)applyTheme(true)})}catch(e){}
- if(syncOn()){if(sessionStorage.getItem('plotline.after')==='sync'){sessionStorage.removeItem('plotline.after');connectDrive()}else syncNow(false)}
+ if(syncOn()){if(sessionStorage.getItem('plotline.after')==='sync'){sessionStorage.removeItem('plotline.after');connectDrive()}else{/* 1.86.0: after the first page, when the phone is idle (at most 1.5 s) */const go=()=>syncNow(false);window.requestIdleCallback?requestIdleCallback(go,{timeout:1500}):setTimeout(go,600)}}
  const stBack=()=>(window.CONV&&CONV.pull&&CONV.pull(),stPull()).then(c=>{if(c){save();if(!$('#sheet').classList.contains('on'))render(false)}}).catch(()=>{});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){stBack();applyWidgetQueue();syncSoon(400)}});window.addEventListener('app-resume',()=>{stBack();applyWidgetQueue();syncSoon(400)});window.addEventListener('online',()=>syncSoon(400));setInterval(()=>syncSoon(0),5*60e3);
  if(!NATIVE&&!window.PLOT_DEMO&&'serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -6982,7 +6992,7 @@ const plLl=(x,y,z)=>{const n=256*2**z;return{lat:Math.atan(Math.sinh(Math.PI*(1-
 const plMpp=(lat,z)=>156543.03*Math.cos(lat*Math.PI/180)/2**z;
 function plMapPaint(){const m=$('#plMap'),P=PL;if(!m||!P||!P.sel)return;const s=P.sel,w=m.clientWidth,h=m.clientHeight;if(!w)return;
  const z=P.z||Math.max(13,Math.min(18,Math.floor(Math.log2(plMpp(s.lat,0)/(2*P.r/(.5*h)))))),c=plPx(s.lat,s.lng,z),x0=c.x-w/2,y0=c.y-h/2,n=2**z;
- let t='';for(let tx=Math.floor((x0-256)/256);tx<=Math.floor((x0+w+256)/256);tx++)for(let ty=Math.floor((y0-256)/256);ty<=Math.floor((y0+h+256)/256);ty++){if(ty<0||ty>=n)continue;t+=`<img src="https://tile.openstreetmap.org/${z}/${((tx%n)+n)%n}/${ty}.png" style="left:${Math.round(tx*256-x0)}px;top:${Math.round(ty*256-y0)}px" alt="" draggable="false">`}
+ let t='';for(let tx=Math.floor((x0-256)/256);tx<=Math.floor((x0+w+256)/256);tx++)for(let ty=Math.floor((y0-256)/256);ty<=Math.floor((y0+h+256)/256);ty++){if(ty<0||ty>=n)continue;t+=`<img loading="lazy" decoding="async" src="https://tile.openstreetmap.org/${z}/${((tx%n)+n)%n}/${ty}.png" style="left:${Math.round(tx*256-x0)}px;top:${Math.round(ty*256-y0)}px" alt="" draggable="false">`}
  const L=m.querySelector('.plm-t'),d=Math.round(2*P.r/plMpp(s.lat,z));L.innerHTML=t;L.style.transform='';m.querySelector('.plm-r').style.cssText=`width:${d}px;height:${d}px`;PLM.z=z}
 function plMoved(ll){const P=PL;if(!P)return;$('#plMap .plm-h')?.remove();const s=P.sel={lat:ll.lat,lng:ll.lng,addr:'',src:'pin'};plPaintSel();clearTimeout(PLM.t);
  PLM.t=setTimeout(async()=>{try{const[f]=await plGet(`/reverse?lat=${s.lat.toFixed(4)}&lon=${s.lng.toFixed(4)}&limit=1`);if(f&&PL===P&&P.sel===s){s.addr=[f.name,f.addr].filter(Boolean).join(', ');s.cat=f.cat;if(f.poi&&f.cat!=='postcode')s.name=f.name}}catch(e){}if(PL===P&&P.sel===s){s.done=1;plPaintSel()}},450)}
@@ -9460,6 +9470,16 @@ window.smStop=stop;
 <script src="writer.js"></script>
 <script src="home.js"></script>
 <script src="glow.js"></script>
+<style id="type-floor">/* 1.86.0: smallest text on phones. Labels under 11px (phone and web) (built up over many versions) read at 11px; tight grids (calendar cells, heat maps, badges, chart hour labels) at 10.5px. Same selectors, later in the page, so a more specific rule that makes text bigger still wins. SVG chart labels scale with their chart. */
+.data,.field>label,.lbl,.gchip span,.fl-tk,.fl-tk.wk,.fl-chip .data,.today-line span,.cchip span,.agb .kd,.tev .tm,.hchk>span small,.rsteps li em,.hpd-d small,.tw-h,.tw-r i,.wr-m small,.ms-d em,.ins-st span,.cite,.ins-tc .k,.ins-first .k,.nhist>summary em,.nh-list time,.su-r b em,.au-app em,.sh-chip,.hh-c small,.act-ring small,.hcn-v small,.axd,.axs em,.axsub2,.mo-t.ed em,.lv-day,.shc-cal>b,.axdh,.ckl-d small,.pl-src,.cal small,.ag-k,.wn-k,.wb-pt,.wb-tag,.bk-run,.bk-tm,.bk-ixm,.bk-set h4,.mv-sg b,.mv-sc small,.sc-hg>small,.wz-c b em{font-size:11px}
+.tabbar .nav,.spl span em,.badge,.nb,.cal-dow span,.tg-hr span,.li.sub .sring,.hu,.hd em,.hbars span,.hmo,.tbadge,.cal-m .cd-chips em,.cal-m .cd-chips em.more,.cd-mo,.cd-tg,.hv-name em,.hv-st small,.hv-st i,.hv-t,.hv-t.s,.hv-nowt,.hv-n,.sh-dot,.jw-d span,.thr-b sup,.hh-d span,.hh-d small,.abars .al,.tabbar .navs.n6 .nav,.hsn-dh small,.axday-t small,.axrh-d,.hweek .hd em,.hsn-ft .hsn-c0,.hsn-g[style*="--n:30"] .hsn-dh b,.cd-act,.cw-h .cd-act b,.hrow>.hweek .hd em,.live-tag,.plm-c,.tcard .tbadge-new,.wn-b,.wb-b .n,.mv-axs small,.sc-g b,.sc-c small{font-size:10.5px}
+.cal-m .cd .cd-hi i{font-size:10px}.cal-m .cd .cd-chips em.more{max-width:none;flex:none;overflow:visible;padding:0 1px}.cal-m .cd-mw{display:none}.cal-m .cd .cd-hi i.mo,.cal-m .cd .cd-chips em.more,.cal-m .cd .cd-act,.cal-m .cd .cd-act b{font-size:10px}
+/* goal cards size their text by their own width: two to a row on a phone, titles stay whole */
+.fc{container-type:inline-size}
+@container (max-width:220px){.fc-t{font-size:18px!important;line-height:1.2!important;-webkit-line-clamp:3!important}}
+/* the reminder bell is one size everywhere */
+.bell svg,.bell.mini svg,.hrow .hside-i .bell svg,.hrow .hside-i .ic.bell svg{width:17px;height:17px}
+</style>
 <script>(()=>{let t=0;const r=document.documentElement,on=()=>{r.classList.add('busy');clearTimeout(t);t=setTimeout(()=>r.classList.remove('busy'),800)};addEventListener('scroll',on,{capture:true,passive:true});addEventListener('touchstart',on,{passive:true})})()</script>
 </body>
 </html>

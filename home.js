@@ -146,12 +146,13 @@ document.addEventListener('keydown',e=>{const hd=e.target.closest&&e.target.clos
 /* ---------- styles ---------- */
 document.head.appendChild(Object.assign(document.createElement('style'),{id:'hx-css',textContent:`
 :is(.hx-orb,.hx-week,.hx-pv,.hx-t){--hx-a:var(--halo-a,var(--accent));--hx-b:var(--halo-b,color-mix(in srgb,var(--accent) 55%,#4F8BFF));--hx-c:var(--halo-c,color-mix(in srgb,var(--accent) 30%,#38C6F4))}
-.hx-orb{position:relative;display:block;flex:none;width:30px;height:30px;border-radius:50%;overflow:hidden;isolation:isolate;background:var(--hx-b);box-shadow:0 0 12px color-mix(in srgb,var(--hx-b) 70%,transparent);animation:hxPulse 3s ease-in-out infinite}
+.hx-orb{position:relative;display:block;flex:none;width:30px;height:30px;border-radius:50%;overflow:hidden;isolation:isolate;background:var(--hx-b);box-shadow:0 0 16px color-mix(in srgb,var(--hx-b) 75%,transparent);animation:hxPulse 3s ease-in-out infinite;will-change:transform}
 .hx-orb::before{content:"";position:absolute;inset:-25%;background:conic-gradient(from 0deg,var(--hx-a),var(--hx-b),var(--hx-c),#fff,var(--hx-a));filter:blur(3px);animation:hxSpin 3.6s linear infinite}
 .hx-orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.9) 0%,rgba(255,255,255,.2) 28%,transparent 56%)}
 .hx-orb.sm{width:20px;height:20px;animation:none}.hx-orb.sm::before{animation-duration:6s}.hx-orb.xs{width:12px;height:12px;animation:none;box-shadow:none}.hx-orb.xs::before{animation:none}
 @keyframes hxSpin{to{transform:rotate(360deg)}}
-@keyframes hxPulse{0%,100%{transform:scale(1);box-shadow:0 0 10px color-mix(in srgb,var(--hx-b) 60%,transparent)}50%{transform:scale(1.07);box-shadow:0 0 24px color-mix(in srgb,var(--hx-c) 85%,transparent)}}
+/* 1.86.0: transform only, so the pulse runs on the GPU; an animated box-shadow repainted every frame */
+@keyframes hxPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 :root[data-motion=reduced] :is(.hx-orb,.hx-orb::before){animation:none}
 @media (prefers-reduced-motion:reduce){:is(.hx-orb,.hx-orb::before){animation:none}}
 .hx-talk .hx-orbw{background:color-mix(in srgb,var(--accent) 10%,var(--surface));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent),0 0 18px color-mix(in srgb,var(--hx-b,var(--accent)) 30%,transparent)}

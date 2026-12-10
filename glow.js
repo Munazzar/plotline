@@ -59,6 +59,13 @@ html[data-mode=light]{--gl-glow:3px;--gl-k:.55}
 .sc-c.sel .sc-st{box-shadow:0 0 0 2px var(--text),0 0 16px -2px ${G}}
 .sc-c.off .sc-st{box-shadow:none}.sc-c.off .sc-st::after{display:none}
 .sc-g.goal{border-color:color-mix(in srgb,var(--hx-c) 70%,transparent)!important}
+/* 1.86.0: hour-by-hour bars follow the Activity chart (1.27): no grid lines or axis numbers, a baseline, rounded bars, a value bubble; one-colour charts (steps) use the same gradient */
+.sc-bw{margin:30px 2px 0 2px!important}.sc-ax .sc-g:not(.goal){display:none}.sc-g.goal b{display:none}
+.sc-bw::after{content:"";position:absolute;left:0;right:0;bottom:17.5px;border-top:1px solid var(--line);pointer-events:none}
+.sc-st{border-radius:6px}
+.sc-bw.mono .sc-st span{background:linear-gradient(180deg,var(--hx-c),var(--hx-b) 55%,var(--hx-a))!important}
+.sc-bub{position:absolute;left:50%;transform:translateX(-50%);z-index:2;padding:3px 8px;border-radius:10px;background:var(--text);color:var(--bg);font:700 11px var(--f-body);white-space:nowrap;pointer-events:none}
+.sc-bub.l{left:0;transform:none}.sc-bub.r{left:auto;right:0;transform:none}
 .sc-hg i:not(.na){background:linear-gradient(180deg,var(--hx-c),var(--hx-a))!important;border-radius:3px}
 
 /* ---- Habits and trackers ---- */
